@@ -54,6 +54,7 @@ export type SettingsView =
   | 'accounts'
   | 'apps'
   | 'agents'
+  | 'compare'
   | 'mcp'
   | 'notifications'
   | 'shortcuts'
@@ -1054,6 +1055,16 @@ export interface SkillRequest {
   markdown: string
 }
 
+// How a comparison of agents starts, and what it may spend.
+export interface CompareSettings {
+  agents: AgentKind[]
+  needsPreset: boolean
+  // The review preset it starts with; null: none.
+  skillFlowId: string | null
+  // The most accounts one comparison may use.
+  maxAccounts: 2 | 3
+}
+
 export interface Settings {
   offerClipboardScreenshots: boolean
   startWindowForNewAccounts: boolean
@@ -1087,6 +1098,7 @@ export interface Settings {
   mergePolicy: MergePolicy
   // The skill flow every new session gets a copy of unless its start chooses another.
   newSessionSkillFlowId: string | null
+  compare: CompareSettings
   keepAgentsUpdated: boolean
 }
 
@@ -1095,8 +1107,9 @@ export type GeneralSetting = Exclude<
   'spaceId' | 'boardSelected' | 'openedSessions' | 'windowStartMigrated' | 'tasksOnThisMacMigrated'
 >
 export type SettingsPatch = Partial<
-  Omit<Pick<Settings, GeneralSetting>, 'switching' | 'notifications'>
+  Omit<Pick<Settings, GeneralSetting>, 'switching' | 'notifications' | 'compare'>
 > & {
+  compare?: Partial<CompareSettings>
   switching?: Partial<SwitchSettings>
   notifications?: Partial<Settings['notifications']>
 }

@@ -16,7 +16,8 @@ it('passes well-formed payloads through as they came', () => {
     keepAwake: 'off',
     lidClosed: 'battery',
     mergePolicy: 'direct',
-    newSessionSkillFlowId: null
+    newSessionSkillFlowId: null,
+    compare: { agents: ['grok', 'claude'], needsPreset: true, skillFlowId: null, maxAccounts: 2 }
   }
   expect(parsePayload('updateSettings', [settings])).toEqual([settings])
   expect(parsePayload('updateSettings', [{ keepAwake: 'agent' }])).toEqual([{ keepAwake: 'agent' }])
@@ -58,6 +59,13 @@ it.each([
   [{ idleReaperMinutes: 0 }, 'patch.idleReaperMinutes'],
   [{ mergePolicy: 'anything' }, 'patch.mergePolicy'],
   [{ newSessionSkillFlowId: '' }, 'patch.newSessionSkillFlowId'],
+  [{ compare: { agents: ['claude'] } }, 'patch.compare.agents'],
+  [{ compare: { agents: ['claude', 'claude'] } }, 'patch.compare.agents'],
+  [{ compare: { agents: ['claude', 'gemini'] } }, 'patch.compare.agents.1'],
+  [{ compare: { needsPreset: 'yes' } }, 'patch.compare.needsPreset'],
+  [{ compare: { skillFlowId: '' } }, 'patch.compare.skillFlowId'],
+  [{ compare: { maxAccounts: 4 } }, 'patch.compare.maxAccounts'],
+  [{ compare: { limit: 2 } }, 'patch.compare.limit'],
   [{ autoCleanup: { on: true, ageDays: 7, kinds: [] } }, 'patch.autoCleanup.ageDays'],
   [
     { autoCleanup: { on: true, ageDays: 14, kinds: ['claudeProjects'] } },

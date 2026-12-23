@@ -26,6 +26,11 @@ import { isPositiveInteger } from '../shared/numbers'
 import { isMacLimit } from '../shared/task-limit'
 import { STAR_SCENES } from '../shared/star-scenes'
 import { dropBrokenComparisons } from '../shared/comparison'
+import {
+  ACCOUNT_LIMITS,
+  DEFAULT_COMPARE_SETTINGS,
+  validDefaultAgents
+} from '../shared/comparison-limit'
 import { validComparisons } from './compare/saved'
 import {
   AGENT_KINDS,
@@ -153,6 +158,7 @@ export function defaultState(): AppState {
       language: 'system',
       mergePolicy: 'pr',
       newSessionSkillFlowId: null,
+      compare: { ...DEFAULT_COMPARE_SETTINGS },
       keepAgentsUpdated: true
     },
     cliVerified: { claude: null, codex: null },
@@ -223,6 +229,11 @@ export function normalizeState(raw: unknown): AppState {
   state.settings.mergePolicy ??= 'pr'
   migrateSpaceSkillFlow(state)
   state.settings.newSessionSkillFlowId ??= null
+  // Comparisons ran the preset of every new session before they had one of their own.
+  state.settings.compare ??= {
+    ...DEFAULT_COMPARE_SETTINGS,
+    skillFlowId: state.settings.newSessionSkillFlowId
+  }
   state.settings.lidClosed ??= 'sleep'
   for (const task of state.tasks) {
     task.adopted ??= false
@@ -919,6 +930,18 @@ function validSwitching(value: unknown): boolean {
   )
 }
 
+function validCompareSettings(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    Array.isArray(value['agents']) &&
+    validDefaultAgents(value['agents']) &&
+    value['agents'].every((agent) => oneOf(agent, AGENT_KINDS)) &&
+    typeof value['needsPreset'] === 'boolean' &&
+    nullableString(value['skillFlowId']) &&
+    ACCOUNT_LIMITS.some((limit) => limit === value['maxAccounts'])
+  )
+}
+
 function validSpaceFields(space: Record<string, unknown>): boolean {
   return (
     optional(space['color'], validSpaceColor) &&
@@ -1303,6 +1326,7 @@ export function validStateShape(value: unknown): value is Record<string, unknown
     optional(settings['language'], (value) => oneOf(value, APP_LANGUAGE_SETTINGS)) &&
     optional(settings['mergePolicy'], validMergePolicy) &&
     optional(settings['newSessionSkillFlowId'], nullableString) &&
+    optional(settings['compare'], validCompareSettings) &&
     optional(settings['keepAgentsUpdated'], (value) => typeof value === 'boolean') &&
     optional(cliUpdates, validCliUpdates) &&
     optional(settings['lidClosed'], (value) => oneOf(value, LID_CLOSED_CHOICES)) &&

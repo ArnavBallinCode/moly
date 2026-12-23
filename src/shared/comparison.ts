@@ -123,6 +123,8 @@ export interface Comparison {
   createdAt: string
   skillFlowId: string | null
   members: ComparisonMember[]
+  // Accounts its agents ran on before they were switched to others.
+  leftAccounts?: string[]
   decision: Decision | null
 }
 

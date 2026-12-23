@@ -119,6 +119,10 @@ export const orchestrator: Pick<Translation<'es'>, KeysOf<'orchestrator'>> = {
     undecided: 'Primero elige un resultado o recházalos todos.',
     discardFailed: 'No se pudo eliminar el worktree de {agent}: {message}',
     cutOff: 'Moly se cerró antes de poder arrancar este agente.',
+    overLimit:
+      'Tu límite es de {limit} cuentas por comparación. Deja fuera a un agente o súbelo en Ajustes › Comparar agentes.',
+    needsPreset:
+      'Tus ajustes piden un preajuste de revisión. Elige uno o cámbialo en Ajustes › Comparar agentes.',
     start: {
       agents: 'Comparar agentes',
       about:
@@ -133,7 +137,32 @@ export const orchestrator: Pick<Translation<'es'>, KeysOf<'orchestrator'>> = {
         one: 'Crea {count} rama desde',
         many: 'Crea {count} ramas desde'
       },
+      uses: {
+        one: 'Usa {count} cuenta de tu límite de {limit}',
+        many: 'Usa {count} cuentas de tu límite de {limit}'
+      },
       submit: { one: 'Iniciar {count} agente', many: 'Iniciar {count} agentes' }
+    },
+    settings: {
+      title: 'Comparar agentes',
+      lead: 'Encarga el mismo trabajo a 2 o 3 agentes y quédate con un resultado. Así empieza una comparación nueva.',
+      agents: 'Agentes que comparar',
+      agentsLine: 'Una comparación nueva empieza con estos. Elige 2 o 3.',
+      noAccount: '{agent} no tiene cuenta, así que la comparación empieza sin él.',
+      checks: 'Verificaciones',
+      preset: 'Preajuste de revisión',
+      presetLine: 'Una comparación nueva empieza con él. Edita los preajustes en Skill Manager.',
+      presetGone: 'El preajuste elegido aquí ya no existe. Elige otro.',
+      editPresets: 'Editar en Skill Manager',
+      needsPreset: 'Usar siempre un preajuste de revisión',
+      needsPresetLine:
+        'Una comparación solo empieza con un preajuste de revisión, así cada resultado muestra qué encontraron las verificaciones.',
+      usage: 'Uso',
+      maxAccounts: 'Cuentas que puede usar',
+      maxAccountsLine:
+        'Cada agente trabaja con su propia cuenta. Si cambiar a otra cuenta hiciera que la comparación pasara de este número, el agente espera a que se restablezca su límite.',
+      accounts: 'Tus cuentas ahora',
+      noAccounts: 'Aún no hay cuentas. Añádelas en Ajustes › Cuentas.'
     },
     comparing: { one: 'Comparando {count} agente', many: 'Comparando {count} agentes' },
     ready: {

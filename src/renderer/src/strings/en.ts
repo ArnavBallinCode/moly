@@ -1417,6 +1417,10 @@ export const en = {
     undecided: 'Pick a result or reject them all first.',
     discardFailed: 'Could not delete the worktree of {agent}: {message}',
     cutOff: 'Moly quit before it could start this agent.',
+    overLimit:
+      'Your limit is {limit} accounts for a comparison. Leave an agent out, or raise it in Settings › Compare agents.',
+    needsPreset:
+      'Your settings ask for a review preset. Pick one, or change that in Settings › Compare agents.',
     start: {
       agents: 'Compare agents',
       about:
@@ -1431,7 +1435,32 @@ export const en = {
         one: 'Creates {count} branch from',
         many: 'Creates {count} branches from'
       },
+      uses: {
+        one: 'Uses {count} account of your limit of {limit}',
+        many: 'Uses {count} accounts of your limit of {limit}'
+      },
       submit: { one: 'Start {count} agent', many: 'Start {count} agents' }
+    },
+    settings: {
+      title: 'Compare agents',
+      lead: 'Give 2 or 3 agents the same work and keep one result. This is how a new comparison starts.',
+      agents: 'Agents to compare',
+      agentsLine: 'A new comparison starts with these. Pick 2 or 3.',
+      noAccount: '{agent} has no account, so a comparison starts without it.',
+      checks: 'Checks',
+      preset: 'Review preset',
+      presetLine: 'A new comparison starts with it. Edit presets in the Skill Manager.',
+      presetGone: 'The preset chosen here no longer exists. Pick another.',
+      editPresets: 'Edit in Skill Manager',
+      needsPreset: 'Always use a review preset',
+      needsPresetLine:
+        'A comparison starts only with a review preset, so each result shows what the checks found.',
+      usage: 'Usage',
+      maxAccounts: 'Accounts it may use',
+      maxAccountsLine:
+        'Each agent runs on an account of its own. When switching to another account would take a comparison over this number, the agent waits for its limit to reset.',
+      accounts: 'Your accounts now',
+      noAccounts: 'No accounts yet. Add them in Settings › Accounts.'
     },
     comparing: { one: 'Comparing {count} agent', many: 'Comparing {count} agents' },
     ready: {
@@ -1669,7 +1698,9 @@ export const en = {
       allExhausted: 'Not switched: every other {agent} account is at its limit too.',
       frozen: 'Not switched: a {agent} account with room left is frozen.',
       needSignIn: 'Not switched: a {agent} account with room left needs signing in (Accounts).',
-      failedRecently: 'Not switched: switching to another {agent} account failed.'
+      failedRecently: 'Not switched: switching to another {agent} account failed.',
+      compareLimit:
+        'Not switched: the comparison already uses as many accounts as you allow (Settings › Compare agents).'
     }
   },
   history: {

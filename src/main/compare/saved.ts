@@ -82,6 +82,7 @@ const comparison: z.ZodType<Comparison> = z
     createdAt: z.string(),
     skillFlowId: z.string().nullable(),
     members: z.array(member).min(MIN_COMPARED).max(MAX_COMPARED),
+    leftAccounts: z.array(z.string()).optional(),
     decision: decision.nullable()
   })
   .refine(({ members }) => new Set(members.map(({ agent }) => agent)).size === members.length)

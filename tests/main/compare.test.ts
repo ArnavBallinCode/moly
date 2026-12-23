@@ -258,6 +258,17 @@ describe('starting a comparison', () => {
     expect(state.comparisons).toEqual([])
   })
 
+  it('refuses more accounts than the author allows, and no preset where one is required', async () => {
+    state.settings.compare.maxAccounts = 2
+    await expect(startComparison(d, input())).rejects.toThrow(t('compare.overLimit', { limit: 2 }))
+    state.settings.compare.maxAccounts = 3
+    state.settings.compare.needsPreset = true
+    await expect(startComparison(d, input({ skillFlowId: null }))).rejects.toThrow(
+      t('compare.needsPreset')
+    )
+    expect([state.comparisons, state.tasks]).toEqual([[], []])
+  })
+
   it('refuses a project with a remote before it makes anything', async () => {
     await git('remote', 'add', 'origin', join(root, 'none.git'))
     await expect(startComparison(d, input())).rejects.toThrow(t('compare.notLocal'))

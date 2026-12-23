@@ -122,6 +122,10 @@ export const orchestrator: Pick<Translation<'fr'>, KeysOf<'orchestrator'>> = {
     undecided: 'Choisissez d’abord un résultat ou rejetez-les tous.',
     discardFailed: 'Impossible de supprimer le worktree de {agent} : {message}',
     cutOff: 'Moly s’est fermée avant de pouvoir lancer cet agent.',
+    overLimit:
+      'Votre limite est de {limit} comptes par comparaison. Laissez un agent de côté, ou augmentez-la dans Réglages › Comparer des agents.',
+    needsPreset:
+      'Vos réglages demandent un préréglage de revue. Choisissez-en un, ou changez cela dans Réglages › Comparer des agents.',
     start: {
       agents: 'Comparer des agents',
       about:
@@ -136,7 +140,33 @@ export const orchestrator: Pick<Translation<'fr'>, KeysOf<'orchestrator'>> = {
         one: 'Crée {count} branche depuis',
         many: 'Crée {count} branches depuis'
       },
+      uses: {
+        one: 'Utilise {count} compte sur votre limite de {limit}',
+        many: 'Utilise {count} comptes sur votre limite de {limit}'
+      },
       submit: { one: 'Lancer {count} agent', many: 'Lancer {count} agents' }
+    },
+    settings: {
+      title: 'Comparer des agents',
+      lead: 'Confiez le même travail à 2 ou 3 agents et gardez un résultat. Voici comment commence une nouvelle comparaison.',
+      agents: 'Agents à comparer',
+      agentsLine: 'Une nouvelle comparaison commence avec eux. Choisissez-en 2 ou 3.',
+      noAccount: '{agent} n’a pas de compte, une comparaison commence donc sans lui.',
+      checks: 'Vérifications',
+      preset: 'Préréglage de revue',
+      presetLine:
+        'Une nouvelle comparaison commence avec lui. Modifiez les préréglages dans Skill Manager.',
+      presetGone: 'Le préréglage choisi ici n’existe plus. Choisissez-en un autre.',
+      editPresets: 'Modifier dans Skill Manager',
+      needsPreset: 'Toujours utiliser un préréglage de revue',
+      needsPresetLine:
+        'Une comparaison ne démarre qu’avec un préréglage de revue, pour que chaque résultat montre ce que les vérifications ont trouvé.',
+      usage: 'Utilisation',
+      maxAccounts: 'Comptes qu’elle peut utiliser',
+      maxAccountsLine:
+        'Chaque agent travaille avec son propre compte. Si passer sur un autre compte faisait dépasser ce nombre à la comparaison, l’agent attend que sa limite soit réinitialisée.',
+      accounts: 'Vos comptes en ce moment',
+      noAccounts: 'Aucun compte pour l’instant. Ajoutez-en dans Réglages › Comptes.'
     },
     comparing: { one: 'Comparaison de {count} agent', many: 'Comparaison de {count} agents' },
     ready: {

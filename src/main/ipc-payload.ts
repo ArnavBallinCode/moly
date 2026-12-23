@@ -106,6 +106,7 @@ import {
   type ComparedAgent,
   type ComparisonInput
 } from '../shared/comparison'
+import { ACCOUNT_LIMITS, validDefaultAgents } from '../shared/comparison-limit'
 import { JIRA_KEY } from '../shared/jira'
 import type { OrchestratorLimits } from '../shared/orchestrator/state'
 import { FAST_MODE_CHOICES, WORK_SOURCES } from '../shared/orchestrator/state'
@@ -498,6 +499,25 @@ const SETTINGS: { [K in GeneralSetting]: Check<Exclude<SettingsPatch[K], undefin
   language: oneOf(APP_LANGUAGE_SETTINGS),
   mergePolicy: oneOf(MERGE_POLICIES),
   newSessionSkillFlowId: nullableId,
+  compare: (value, name) => {
+    const fields = exactRecord(value, name, ['agents', 'needsPreset', 'skillFlowId', 'maxAccounts'])
+    const patch: Partial<Settings['compare']> = {}
+    if ('agents' in fields) {
+      const { agents } = fields
+      if (!Array.isArray(agents) || !validDefaultAgents(agents)) return invalid(`${name}.agents`)
+      patch.agents = agents.map((value, index) => agent(value, `${name}.agents.${index}`))
+    }
+    if ('needsPreset' in fields)
+      patch.needsPreset = flag(fields['needsPreset'], `${name}.needsPreset`)
+    if ('skillFlowId' in fields)
+      patch.skillFlowId = nullableId(fields['skillFlowId'], `${name}.skillFlowId`)
+    if ('maxAccounts' in fields) {
+      const maxAccounts = ACCOUNT_LIMITS.find((limit) => limit === fields['maxAccounts'])
+      if (maxAccounts === undefined) return invalid(`${name}.maxAccounts`)
+      patch.maxAccounts = maxAccounts
+    }
+    return patch
+  },
   keepAgentsUpdated: flag,
   strictHomeLinks: (value, name) => {
     const links = nonEmptyTexts(value, name)

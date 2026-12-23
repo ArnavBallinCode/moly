@@ -7,6 +7,7 @@ import {
   type ComparisonInput,
   type ComparisonMember
 } from '../../shared/comparison'
+import type { Settings } from '../../shared/types'
 import { messageOf } from '../../shared/errors'
 import { splitLines } from '../../shared/lines'
 import { t } from '../../renderer/src/strings/t'
@@ -27,7 +28,14 @@ async function baseCommitOf(d: CompareDeps, projectId: string): Promise<string> 
   return (await git(repoPath, ['rev-parse', '--verify', `${base}^{commit}`], env)).trim()
 }
 
+function assertAllowed({ compare }: Settings, { agents, skillFlowId }: ComparisonInput): void {
+  if (new Set(agents.map(({ accountId }) => accountId)).size > compare.maxAccounts)
+    throw new Error(t('compare.overLimit', { limit: compare.maxAccounts }))
+  if (compare.needsPreset && skillFlowId === null) throw new Error(t('compare.needsPreset'))
+}
+
 export async function startComparison(d: CompareDeps, input: ComparisonInput): Promise<string> {
+  assertAllowed(d.store.get().settings, input)
   const comparison: Comparison = {
     id: randomUUID(),
     projectId: input.projectId,
