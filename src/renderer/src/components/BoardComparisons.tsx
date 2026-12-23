@@ -9,6 +9,7 @@ import { AgentLogo } from './AgentLogo'
 import { AskActions, AskBody } from './AskParts'
 import { SpaceTag } from './SpaceTag'
 import { StatusGlyph } from './StatusGlyph'
+import { VerdictPill } from './VerdictPill'
 
 type Member = BoardComparison['members'][number]
 
@@ -103,12 +104,16 @@ export function ComparisonReady({
       </div>
       <AskBody>
         <ul className="grid gap-1 text-xs text-fg-2">
-          {members.map(({ agent, word }) => (
+          {members.map(({ agent, word, verdict }) => (
             <li key={agent} className="flex items-center gap-2">
               <StatusGlyph state={WORD_GLYPH[word]} />
               <AgentLogo agent={agent} decorative />
               <span className="font-medium">{agentName(agent)}</span>
-              <span className="text-muted">{t(`compare.state.${word}`)}</span>
+              {word === 'finished' && verdict ? (
+                <VerdictPill verdict={verdict} />
+              ) : (
+                <span className="text-muted">{t(`compare.state.${word}`)}</span>
+              )}
             </li>
           ))}
         </ul>

@@ -1236,6 +1236,13 @@ export function select(sessionId: string | null): void {
   openSession(sessionId)
 }
 
+// Opens the worktree's chat with its preview beside it.
+export function tryOut(sessionId: string): void {
+  select(sessionId)
+  showSkillFlowPanel(sessionId, false)
+  run(window.moly.openPreview(sessionId), sessionId)
+}
+
 export function revealConversation(sessionId: string, itemId: string, query: string): void {
   const { chatFind } = useMoly.getState()
   if (chatFind) closeChatFind(chatFind)

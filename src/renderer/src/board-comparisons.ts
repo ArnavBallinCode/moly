@@ -4,6 +4,7 @@ import {
   type Comparison,
   type MemberWord
 } from '../../shared/comparison'
+import { memberTally, verdictOf, type Verdict } from '../../shared/comparison-results'
 import type { AgentKind, AppState } from '../../shared/types'
 import type { SpaceTagData } from './board-model'
 import { wordOf, type Asking } from './comparison-view'
@@ -13,7 +14,12 @@ export interface BoardComparison {
   title: string
   space: SpaceTagData
   phase: 'running' | 'ready' | 'deciding'
-  members: { agent: AgentKind; taskId: string | null; word: MemberWord }[]
+  members: {
+    agent: AgentKind
+    taskId: string | null
+    word: MemberWord
+    verdict: Verdict | null
+  }[]
   usable: number
   since: string
 }
@@ -36,7 +42,8 @@ export function boardComparisons(
       members: comparison.members.map((member) => ({
         agent: member.agent,
         taskId: member.taskId,
-        word: wordOf(state, comparison, member, asking)
+        word: wordOf(state, comparison, member, asking),
+        verdict: verdictOf(memberTally(state, comparison, member))
       })),
       usable: comparison.members.filter((member) => pickable(state, member)).length,
       since: lastActive(state, comparison)

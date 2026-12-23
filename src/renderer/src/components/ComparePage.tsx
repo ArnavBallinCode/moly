@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { comparisonPhase, type Comparison } from '../../../shared/comparison'
+import { suggestionOf } from '../../../shared/comparison-results'
 import type { AgentKind, AppState } from '../../../shared/types'
 import { errorMessage } from '../format'
 import { t } from '../strings/t'
@@ -8,6 +9,7 @@ import { CompareBanner } from './CompareBanner'
 import { CompareColumn } from './CompareColumn'
 import { PickDialog, RejectDialog, UndoDialog } from './CompareDialogs'
 import { CompareRefusal, type Refusal } from './CompareRefusal'
+import { CompareSuggestion } from './CompareSuggestion'
 
 type Asked =
   | { kind: 'pick'; agent: AgentKind }
@@ -26,7 +28,13 @@ export function ComparePage({
   const [busy, setBusy] = useState(false)
   const { id, title, members, decision } = comparison
   const phase = comparisonPhase(state, comparison)
+  const suggestion = suggestionOf(state, comparison)
   const close = (): void => setAsked(null)
+  useEffect(() => {
+    window.moly
+      .refreshComparison(id)
+      .catch((error: unknown) => console.error('Reading the compared results failed', error))
+  }, [id])
   const pick = async (agent: AgentKind): Promise<void> => {
     setRefusal(null)
     const bar = await window.moly.pickComparison(id, agent)
@@ -61,6 +69,7 @@ export function ComparePage({
           )}
         </header>
         <CompareBanner comparison={comparison} />
+        {suggestion && <CompareSuggestion suggestion={suggestion} />}
         {refusal && !decision && (
           <CompareRefusal refusal={refusal} busy={busy} onRetry={() => retry(refusal.agent)} />
         )}
@@ -74,6 +83,7 @@ export function ComparePage({
               state={state}
               comparison={comparison}
               member={member}
+              suggested={suggestion?.agent === member.agent}
               busy={busy || phase === 'deciding'}
               onUse={() => setAsked({ kind: 'pick', agent: member.agent })}
               onUndo={(taskId) => setAsked({ kind: 'undo', agent: member.agent, taskId })}
