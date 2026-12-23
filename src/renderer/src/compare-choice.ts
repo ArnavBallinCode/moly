@@ -1,11 +1,17 @@
-import type { ComparedAgent } from '../../shared/comparison'
+import { MIN_COMPARED, type ComparedAgent } from '../../shared/comparison'
 import {
   bestAccount,
   startAccounts,
   startFrozen,
   type AccountOption
 } from '../../shared/start-accounts'
-import { AGENT_KINDS, type AgentKind, type AppState, type LimitSnapshot } from '../../shared/types'
+import {
+  AGENT_KINDS,
+  type AgentKind,
+  type AppState,
+  type CompareSettings,
+  type LimitSnapshot
+} from '../../shared/types'
 import { agentName } from './format'
 import { t } from './strings/t'
 
@@ -61,4 +67,27 @@ export function chosenAgents(
     const pick = accounts.find(({ id }) => id === picked[agent] && !frozen(id))
     return [{ agent, accountId: pick?.id ?? best }]
   })
+}
+
+// The agents a new comparison starts without: those the settings leave out, and any the account
+// limit has no room for.
+export function firstLeftOut(
+  choices: readonly AgentChoice[],
+  { agents, maxAccounts }: Pick<CompareSettings, 'agents' | 'maxAccounts'>
+): ReadonlySet<AgentKind> {
+  const first = choices
+    .filter(({ agent, best }) => best !== undefined && agents.includes(agent))
+    .slice(0, maxAccounts)
+  return new Set(AGENT_KINDS.filter((kind) => !first.some(({ agent }) => agent === kind)))
+}
+
+// Why the comparison cannot start as it is set up.
+export function startBlock(
+  chosen: readonly ComparedAgent[],
+  skillFlowId: string | null,
+  { needsPreset, maxAccounts }: Pick<CompareSettings, 'needsPreset' | 'maxAccounts'>
+): string | null {
+  if (chosen.length < MIN_COMPARED) return t('compare.start.pickMore')
+  if (chosen.length > maxAccounts) return t('compare.overLimit', { limit: maxAccounts })
+  return needsPreset && skillFlowId === null ? t('compare.needsPreset') : null
 }

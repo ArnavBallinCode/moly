@@ -1,12 +1,23 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { boardContent, menuCounts } from '../../src/renderer/src/board-menu'
 import { boardModel } from '../../src/renderer/src/board-model'
-import { agentChoices, chosenAgents } from '../../src/renderer/src/compare-choice'
+import {
+  agentChoices,
+  chosenAgents,
+  firstLeftOut,
+  startBlock,
+  type AgentChoice
+} from '../../src/renderer/src/compare-choice'
 import { memberFacts, wordOf } from '../../src/renderer/src/comparison-view'
 import { t } from '../../src/renderer/src/strings/t'
 import { defaultState } from '../../src/main/store'
-import type { Comparison } from '../../src/shared/comparison'
-import type { AgentKind, AppState, PermissionRequest } from '../../src/shared/types'
+import type { ComparedAgent, Comparison } from '../../src/shared/comparison'
+import {
+  AGENT_KINDS,
+  type AgentKind,
+  type AppState,
+  type PermissionRequest
+} from '../../src/shared/types'
 import { comparisonFor, memberFor } from '../fixtures/comparison'
 import { sessionOf, taskOf } from '../fixtures/session'
 
@@ -144,5 +155,35 @@ describe('the agents offered in the dialog', () => {
     expect(chosen(['codex'], { claude: 'claude-2' })).toEqual(['claude-2'])
     expect(chosen([], { claude: 'claude-2' }, ['claude-2'])).toEqual(['claude-1', 'codex-1'])
     expect(chosen([], { claude: 'gone' })).toEqual(['claude-1', 'codex-1'])
+  })
+})
+
+describe('the settings a comparison starts from', () => {
+  it('leave out agents without an account first, then those past the account limit', () => {
+    const choices = (without: AgentKind): AgentChoice[] =>
+      AGENT_KINDS.map((agent) => ({
+        agent,
+        accounts: [],
+        best: agent === without ? undefined : agent,
+        reason: null
+      }))
+    const out = (without: AgentKind, agents: AgentKind[], maxAccounts: 2 | 3): AgentKind[] => [
+      ...firstLeftOut(choices(without), { agents, maxAccounts })
+    ]
+    expect(out('codex', ['claude', 'codex', 'grok'], 2)).toEqual(['codex'])
+    expect(out('codex', ['claude', 'codex'], 3)).toEqual(['codex', 'grok'])
+    expect(out('claude', ['claude', 'codex', 'grok'], 3)).toEqual(['claude'])
+  })
+
+  it('say why it cannot start', () => {
+    const agents = (count: number): ComparedAgent[] =>
+      AGENT_KINDS.slice(0, count).map((agent) => ({ agent, accountId: agent }))
+    const free = { needsPreset: false, maxAccounts: 2 as const }
+    const strict = { needsPreset: true, maxAccounts: 3 as const }
+    expect(startBlock(agents(1), null, free)).toBe(t('compare.start.pickMore'))
+    expect(startBlock(agents(3), null, free)).toBe(t('compare.overLimit', { limit: 2 }))
+    expect(startBlock(agents(2), null, free)).toBeNull()
+    expect(startBlock(agents(3), null, strict)).toBe(t('compare.needsPreset'))
+    expect(startBlock(agents(3), 'review', strict)).toBeNull()
   })
 })

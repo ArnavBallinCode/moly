@@ -7,9 +7,14 @@ import {
   type AppState,
   type ExistingTaskSource
 } from '../../../shared/types'
-import { MIN_COMPARED } from '../../../shared/comparison'
 import { startAccounts, startFrozen } from '../../../shared/start-accounts'
-import { agentChoice, agentChoices, chosenAgents } from '../compare-choice'
+import {
+  agentChoice,
+  agentChoices,
+  chosenAgents,
+  firstLeftOut,
+  startBlock
+} from '../compare-choice'
 import { useNow } from '../hooks'
 import { newTaskPresets } from '../preset-readiness'
 import { newTaskProjectId, projectLabel, projectName } from '../board-model'
@@ -60,12 +65,14 @@ export function NewTaskDialog(props: { state: AppState } & NewTaskRequest): Reac
   const [from, setFrom] = useState<'fresh' | 'existing' | 'ticket'>(props.from ?? 'fresh')
   const [compareOn, setCompareOn] = useState(false)
   const [text, setText] = useState('')
-  const [leftOut, setLeftOut] = useState<ReadonlySet<AgentKind>>(new Set())
+  const [pickedLeftOut, setLeftOut] = useState<ReadonlySet<AgentKind> | null>(null)
   const [compareAccounts, setCompareAccounts] = useState<Partial<Record<AgentKind, string>>>({})
   const [remote, setRemote] = useState<{ projectId: string; has: boolean } | null>(null)
   const hasRemote = remote?.projectId === projectId ? remote.has : null
   const comparing = compareOn && from === 'fresh' && hasRemote === false
   const compareChoices = agentChoices(props.state, projectId, limits, now)
+  const { compare: compareSettings } = props.state.settings
+  const leftOut = pickedLeftOut ?? firstLeftOut(compareChoices, compareSettings)
   const compared = chosenAgents(compareChoices, leftOut, compareAccounts, frozen)
   const [ticket, setTicket] = useState<Ticket | null>(null)
   const [sources, setSources] = useState<ExistingTaskSource[]>([])
@@ -83,10 +90,11 @@ export function NewTaskDialog(props: { state: AppState } & NewTaskRequest): Reac
       loadedSkills.value,
       spaceId,
       comparing ? (compared[0]?.agent ?? agent) : agent,
-      props.state.settings.newSessionSkillFlowId,
+      comparing ? compareSettings.skillFlowId : props.state.settings.newSessionSkillFlowId,
       chosenFlow
     )
   const presetsPending = !loadedSkills.value && !loadedSkills.error
+  const blocked = comparing ? startBlock(compared, presets?.value ?? null, compareSettings) : null
   const preset = presets?.choices.find((choice) => choice.value === presets.value)
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleRef = useRef<HTMLInputElement>(null)
@@ -170,7 +178,7 @@ export function NewTaskDialog(props: { state: AppState } & NewTaskRequest): Reac
           ? { label: t('newTask.createsWorktree'), value: source.branch, title: source.branch }
           : null
   const incomplete = comparing
-    ? compared.length < MIN_COMPARED || !text.trim()
+    ? blocked !== null || !text.trim()
     : !accountId || (from === 'ticket' ? !ticket : from === 'existing' && (loading || !source))
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault()
@@ -423,9 +431,15 @@ export function NewTaskDialog(props: { state: AppState } & NewTaskRequest): Reac
           )}
         </div>
         <footer className="flex items-center justify-end gap-2 border-t border-line px-4 py-3">
-          {comparing && compared.length < MIN_COMPARED && (
-            <span role="status" className="mr-auto text-xs text-muted">
-              {t('compare.start.pickMore')}
+          {comparing && !presetsPending && (
+            <span
+              role="status"
+              className={`mr-auto text-xs ${blocked ? 'text-[var(--st-wait-ink)]' : 'text-muted'}`}
+            >
+              {blocked ??
+                plural('compare.start.uses', compared.length, {
+                  limit: compareSettings.maxAccounts
+                })}
             </span>
           )}
           <button type="button" className="btn" onClick={() => dialogRef.current?.close()}>
