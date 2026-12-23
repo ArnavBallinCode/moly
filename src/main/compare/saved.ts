@@ -1,8 +1,43 @@
 import { z } from 'zod'
-import { MAX_COMPARED, MIN_COMPARED, OUTCOMES, type Comparison } from '../../shared/comparison'
-import { AGENT_KINDS } from '../../shared/types'
+import {
+  MAX_COMPARED,
+  MAX_LISTED_FILES,
+  MIN_COMPARED,
+  NO_TESTS,
+  OUTCOMES,
+  type Comparison
+} from '../../shared/comparison'
+import { AGENT_KINDS, WORK_STEP_STATUSES } from '../../shared/types'
 
 const agent = z.enum(AGENT_KINDS)
+
+const count = z.number().int().nonnegative()
+
+const changes = z.object({
+  commit: z.string(),
+  files: z
+    .array(z.object({ path: z.string(), added: count.nullable(), removed: count.nullable() }))
+    .max(MAX_LISTED_FILES),
+  total: z.object({ files: count, added: count, removed: count }),
+  uncommitted: count
+})
+
+const tests = z.discriminatedUnion('result', [
+  z.object({
+    commit: z.string(),
+    result: z.enum(['passed', 'failed']),
+    passed: count.optional(),
+    failed: count.optional()
+  }),
+  z.object({ commit: z.string(), result: z.literal('none'), why: z.enum(NO_TESTS) })
+])
+
+const review = z.object({
+  steps: z.array(z.object({ skill: z.string(), status: z.enum(WORK_STEP_STATUSES) })),
+  stuck: z.boolean(),
+  fixed: count,
+  left: count
+})
 
 const member = z.object({
   agent,
@@ -20,7 +55,10 @@ const member = z.object({
       account: z.string(),
       workMs: z.number().nonnegative()
     })
-    .optional()
+    .optional(),
+  changes: changes.optional(),
+  tests: tests.optional(),
+  review: review.optional()
 })
 
 const decision = z.discriminatedUnion('kind', [

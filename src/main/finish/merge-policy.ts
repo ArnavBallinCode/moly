@@ -106,6 +106,7 @@ export function taskPreamble(i: {
   const lines = [
     tEnglish('mergeGuards.worktree', { branch: i.branch }),
     tEnglish(`mergeGuards.${guard}`, { branch: i.defaultBranch }),
+    ...(i.compared ? [tEnglish('mergeGuards.comparedReport')] : []),
     linkedTicketRule(i.ticket),
     ...(i.skillFlow ? skillFlowRules(i.skillFlow, !i.checksOnly) : []),
     ...lessons

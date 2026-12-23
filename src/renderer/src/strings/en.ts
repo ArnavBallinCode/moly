@@ -1285,6 +1285,8 @@ export const en = {
       'Commit on your branch and stop once the work is done and verified. Do not push, open a pull request or merge; Moly brings the work into the local folder.',
     compared:
       'Commit all of your work on your branch and stop once it is done and verified. Do not push, open a pull request or merge; the human decides whether Moly merges it.',
+    comparedReport:
+      'End your last message with two short sections in plain words, for someone who does not read code. Under the heading "## What changed", list what a person using the project will notice. Under the heading "## Left open", list what is missing, untested or unsure, or write "Nothing".',
     worktree: 'You work in a git worktree on the branch {branch}.',
     manual: 'Commit on your branch. Never push to or merge into {branch}; the human integrates.',
     pr: 'When the work is done and verified, push your branch and open a pull request with gh pr create. Never merge it and never push to {branch}.',
@@ -1467,12 +1469,69 @@ export const en = {
       whyFailed: 'Why it stopped',
       notStarted: 'Moly could not start this agent',
       openChat: 'Open chat',
+      tryIt: 'Try it',
       use: 'Use this one',
       stillWorking: 'You can use this result once {agent} has worked on it and stopped.',
       deletedNote: 'The worktree, its branch and its chats are deleted.',
       kept: 'Merged into your local folder.',
       undoneNote: 'The merge was undone. The worktree and its branch are still here.',
       undo: 'Undo this merge'
+    },
+    result: {
+      suggested: 'Suggested',
+      why: {
+        only: '{agent} is the only one with committed work that passed a check and failed none. The choice is yours.',
+        checks: '{agent} passed the most checks. The choice is yours.',
+        remarks:
+          '{agent} passed as many checks as any other and left the fewest review remarks. The choice is yours.',
+        open: '{agent} passed as many checks as any other and says it left the fewest things open. The choice is yours.'
+      },
+      changed: 'What changed',
+      open: 'Left open',
+      saidBy: 'in {agent}’s words',
+      openUnsaid: '{agent} did not say what it left open.',
+      files: { one: '{count} file changed', many: '{count} files changed' },
+      noFiles: 'No commit changes a file.',
+      moreFiles: { one: 'Show {count} more file', many: 'Show {count} more files' },
+      unlisted: { one: 'and {count} more file', many: 'and {count} more files' },
+      binary: 'not text',
+      uncommitted: {
+        one: '{count} file is not saved in git yet.',
+        many: '{count} files are not saved in git yet.'
+      },
+      checks: 'Checks',
+      noReview: 'No review check ran.',
+      review: 'Review',
+      step: {
+        passed: 'Passed',
+        'self-check': 'Checked its own work',
+        skipped: 'Skipped',
+        waiting: 'Not done yet'
+      },
+      stuck: 'Stopped before it was done',
+      remarks: 'Review remarks',
+      fixed: { one: '{count} fixed', many: '{count} fixed' },
+      left: { one: '{count} left', many: '{count} left' },
+      tests: 'Tests',
+      testsPassed: { one: '{count} passed', many: '{count} passed' },
+      testsFailed: '{failed} of {total} failed',
+      testsAllPassed: 'Passed',
+      testsBroken: 'Failed',
+      testsNext: 'Not run yet',
+      noTests: {
+        uncommitted: 'No tests ran: the work is not all in commits.',
+        noCommand: 'No tests ran: the project has no test command.',
+        dependencies: 'No tests ran: the project’s packages are not installed.',
+        timedOut: 'The tests did not end in time.',
+        notStarted: 'The tests could not be started.',
+        unknown: 'No tests ran.'
+      },
+      verdict: {
+        passed: { one: '{count} check passed', many: '{count} checks passed' },
+        failed: { one: '{count} check failed', many: '{count} checks failed' },
+        left: { one: '{count} remark left', many: '{count} remarks left' },
+        waiting: 'Checks not done yet'
+      }
     },
     refused: {
       title: 'The work of {agent} was not merged, and nothing was deleted.',

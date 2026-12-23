@@ -6,7 +6,14 @@ import { clashFixer, mergesOwnWork } from './local-merge'
 import { LocalizedError } from './localized-error'
 import { taskSessions } from './sessions'
 import { accountName } from './start-accounts'
-import { AGENT_KINDS, type AgentKind, type AppState, type Session, type TurnEnd } from './types'
+import {
+  AGENT_KINDS,
+  type AgentKind,
+  type AppState,
+  type Session,
+  type TurnEnd,
+  type WorkItem
+} from './types'
 
 export const MIN_COMPARED = 2
 export const MAX_COMPARED = AGENT_KINDS.length
@@ -40,6 +47,44 @@ export interface EndedTurn {
   workMs: number
 }
 
+export interface ChangedFile {
+  path: string
+  // Null for a file git counts no lines in, such as a picture.
+  added: number | null
+  removed: number | null
+}
+
+// What the branch changes since the shared base commit, as git counts it.
+export interface MemberChanges {
+  commit: string
+  // At most MAX_LISTED_FILES; total counts them all.
+  files: ChangedFile[]
+  total: { files: number; added: number; removed: number }
+  // Files with work that is in no commit.
+  uncommitted: number
+}
+
+export const MAX_LISTED_FILES = 200
+
+export const NO_TESTS = ['noCommand', 'dependencies', 'timedOut', 'notStarted'] as const
+
+// How the project's own tests ended; none: they did not run to an end, and why.
+export type TestOutcome =
+  | { result: 'passed' | 'failed'; passed?: number; failed?: number }
+  | { result: 'none'; why: (typeof NO_TESTS)[number] }
+
+export type MemberTests = TestOutcome & { commit: string }
+
+// What the review preset's checks reported.
+export interface MemberReview {
+  steps: { skill: string; status: WorkItem['steps'][number]['status'] }[]
+  // A check stopped before it was done.
+  stuck: boolean
+  // Remarks the agent acted on, and those it did not.
+  fixed: number
+  left: number
+}
+
 export interface ComparisonMember extends ComparedAgent {
   // Null before the task is made and once it is deleted, so it always names a task that exists.
   taskId: string | null
@@ -52,6 +97,10 @@ export interface ComparisonMember extends ComparedAgent {
   // Why Moly could not make the task.
   notStarted?: string
   ended?: EndedTurn
+  changes?: MemberChanges
+  tests?: MemberTests
+  // Saved with the decision; until then the session's own work says it.
+  review?: MemberReview
 }
 
 export type Decision =

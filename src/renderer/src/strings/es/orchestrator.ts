@@ -171,12 +171,69 @@ export const orchestrator: Pick<Translation<'es'>, KeysOf<'orchestrator'>> = {
       whyFailed: 'Por qué se detuvo',
       notStarted: 'Moly no pudo arrancar este agente',
       openChat: 'Abrir chat',
+      tryIt: 'Probarlo',
       use: 'Usar este',
       stillWorking: 'Podrás usar este resultado cuando {agent} haya trabajado en él y se detenga.',
       deletedNote: 'El worktree, su rama y sus chats están eliminados.',
       kept: 'Fusionado en tu carpeta local.',
       undoneNote: 'La fusión se deshizo. El worktree y su rama siguen aquí.',
       undo: 'Deshacer esta fusión'
+    },
+    result: {
+      suggested: 'Sugerido',
+      why: {
+        only: '{agent} es el único con trabajo en commits que pasó una verificación y no falló ninguna. Tú decides.',
+        checks: '{agent} pasó más verificaciones. Tú decides.',
+        remarks:
+          '{agent} pasó tantas verificaciones como cualquier otro y dejó menos observaciones pendientes. Tú decides.',
+        open: '{agent} pasó tantas verificaciones como cualquier otro y dice que dejó menos cosas pendientes. Tú decides.'
+      },
+      changed: 'Qué cambió',
+      open: 'Qué queda pendiente',
+      saidBy: 'en palabras de {agent}',
+      openUnsaid: '{agent} no dijo qué dejó pendiente.',
+      files: { one: '{count} archivo cambiado', many: '{count} archivos cambiados' },
+      noFiles: 'Ningún commit cambia un archivo.',
+      moreFiles: { one: 'Mostrar {count} archivo más', many: 'Mostrar {count} archivos más' },
+      unlisted: { one: 'y {count} archivo más', many: 'y {count} archivos más' },
+      binary: 'no es texto',
+      uncommitted: {
+        one: '{count} archivo aún no está guardado en git.',
+        many: '{count} archivos aún no están guardados en git.'
+      },
+      checks: 'Verificaciones',
+      noReview: 'No se ejecutó ninguna verificación del preajuste.',
+      review: 'Verificación',
+      step: {
+        passed: 'Pasó',
+        'self-check': 'Verificó su propio trabajo',
+        skipped: 'Omitida',
+        waiting: 'Aún sin hacer'
+      },
+      stuck: 'Se detuvo antes de acabar',
+      remarks: 'Observaciones',
+      fixed: { one: '{count} corregida', many: '{count} corregidas' },
+      left: { one: '{count} pendiente', many: '{count} pendientes' },
+      tests: 'Pruebas',
+      testsPassed: { one: '{count} pasó', many: '{count} pasaron' },
+      testsFailed: 'Fallaron {failed} de {total}',
+      testsAllPassed: 'Pasaron',
+      testsBroken: 'Fallaron',
+      testsNext: 'Aún sin ejecutar',
+      noTests: {
+        uncommitted: 'No se ejecutaron pruebas: no todo el trabajo está en commits.',
+        noCommand: 'No se ejecutaron pruebas: el proyecto no tiene un comando de pruebas.',
+        dependencies: 'No se ejecutaron pruebas: los paquetes del proyecto no están instalados.',
+        timedOut: 'Las pruebas no terminaron a tiempo.',
+        notStarted: 'No se pudieron iniciar las pruebas.',
+        unknown: 'No se ejecutaron pruebas.'
+      },
+      verdict: {
+        passed: { one: '{count} verificación pasó', many: '{count} verificaciones pasaron' },
+        failed: { one: '{count} verificación falló', many: '{count} verificaciones fallaron' },
+        left: { one: '{count} observación pendiente', many: '{count} observaciones pendientes' },
+        waiting: 'Verificaciones sin acabar'
+      }
     },
     refused: {
       title: 'El trabajo de {agent} no se fusionó y no se eliminó nada.',

@@ -228,6 +228,22 @@ describe('the saved comparisons', () => {
     expect(state.comparisons).toEqual([])
   })
 
+  it('keep what each result changed and what its checks said', () => {
+    Object.assign(comparison.members[0], {
+      changes: {
+        commit: 'c',
+        files: [{ path: 'a.png', added: null, removed: null }],
+        total: { files: 1, added: 0, removed: 0 },
+        uncommitted: 0
+      },
+      tests: { commit: 'c', result: 'none', why: 'noCommand' },
+      review: { steps: [{ skill: 'review', status: 'passed' }], stuck: false, fixed: 1, left: 0 }
+    })
+    expect(loaded()?.comparisons).toEqual([comparison])
+    Reflect.set(comparison.members[0], 'tests', { commit: 'c', result: 'fine' })
+    expect(loaded()).toBeNull()
+  })
+
   it.each([
     ['an unknown agent', (): void => void Reflect.set(comparison.members[0], 'agent', 'gpt')],
     ['one agent twice', (): void => void (comparison.members[1].agent = 'claude')],

@@ -174,6 +174,7 @@ export const orchestrator: Pick<Translation<'fr'>, KeysOf<'orchestrator'>> = {
       whyFailed: 'Pourquoi il s’est arrêté',
       notStarted: 'Moly n’a pas pu lancer cet agent',
       openChat: 'Ouvrir le chat',
+      tryIt: 'Essayer',
       use: 'Utiliser celui-ci',
       stillWorking:
         'Vous pourrez utiliser ce résultat quand {agent} y aura travaillé et se sera arrêté.',
@@ -181,6 +182,65 @@ export const orchestrator: Pick<Translation<'fr'>, KeysOf<'orchestrator'>> = {
       kept: 'Fusionné dans votre dossier local.',
       undoneNote: 'La fusion a été annulée. Le worktree et sa branche sont toujours là.',
       undo: 'Annuler cette fusion'
+    },
+    result: {
+      suggested: 'Suggéré',
+      why: {
+        only: '{agent} est le seul dont le travail en commits a passé une vérification sans en échouer aucune. À vous de choisir.',
+        checks: '{agent} a passé le plus de vérifications. À vous de choisir.',
+        remarks:
+          '{agent} a passé autant de vérifications que les autres et laisse le moins de remarques. À vous de choisir.',
+        open: '{agent} a passé autant de vérifications que les autres et dit laisser le moins de points en suspens. À vous de choisir.'
+      },
+      changed: 'Ce qui a changé',
+      open: 'Ce qui reste en suspens',
+      saidBy: 'selon {agent}',
+      openUnsaid: '{agent} n’a pas dit ce qui reste en suspens.',
+      files: { one: '{count} fichier modifié', many: '{count} fichiers modifiés' },
+      noFiles: 'Aucun commit ne modifie de fichier.',
+      moreFiles: {
+        one: 'Afficher {count} autre fichier',
+        many: 'Afficher {count} autres fichiers'
+      },
+      unlisted: { one: 'et {count} autre fichier', many: 'et {count} autres fichiers' },
+      binary: 'pas du texte',
+      uncommitted: {
+        one: '{count} fichier n’est pas encore enregistré dans git.',
+        many: '{count} fichiers ne sont pas encore enregistrés dans git.'
+      },
+      checks: 'Vérifications',
+      noReview: 'Aucune vérification du préréglage n’a été faite.',
+      review: 'Vérification',
+      step: {
+        passed: 'Réussie',
+        'self-check': 'A vérifié son propre travail',
+        skipped: 'Ignorée',
+        waiting: 'Pas encore faite'
+      },
+      stuck: 'Arrêtée avant la fin',
+      remarks: 'Remarques',
+      fixed: { one: '{count} corrigée', many: '{count} corrigées' },
+      left: { one: '{count} restante', many: '{count} restantes' },
+      tests: 'Tests',
+      testsPassed: { one: '{count} réussi', many: '{count} réussis' },
+      testsFailed: '{failed} sur {total} en échec',
+      testsAllPassed: 'Réussis',
+      testsBroken: 'En échec',
+      testsNext: 'Pas encore lancés',
+      noTests: {
+        uncommitted: 'Aucun test lancé : tout le travail n’est pas dans des commits.',
+        noCommand: 'Aucun test lancé : le projet n’a pas de commande de test.',
+        dependencies: 'Aucun test lancé : les paquets du projet ne sont pas installés.',
+        timedOut: 'Les tests ne se sont pas terminés à temps.',
+        notStarted: 'Impossible de lancer les tests.',
+        unknown: 'Aucun test lancé.'
+      },
+      verdict: {
+        passed: { one: '{count} vérification réussie', many: '{count} vérifications réussies' },
+        failed: { one: '{count} vérification en échec', many: '{count} vérifications en échec' },
+        left: { one: '{count} remarque restante', many: '{count} remarques restantes' },
+        waiting: 'Vérifications pas terminées'
+      }
     },
     refused: {
       title: 'Le travail de {agent} n’a pas été fusionné, et rien n’a été supprimé.',
