@@ -136,6 +136,7 @@ import { KeyedQueue } from '../keyed-queue'
 import { signInText } from '../accounts/sign-in'
 import { byId } from '../../shared/by-id'
 import { forgetComparedTask, held, linkMember } from '../../shared/comparison'
+import { noteLeftAccount, overAccountLimit } from '../../shared/comparison-limit'
 import { hasCode, unlessCode } from '../errno'
 import { adoptableSources } from '../task-sources'
 import { MAX_TIMER_MS, withDeadline } from '../deadline'
@@ -1836,6 +1837,12 @@ export class SessionManager {
               projectOfSession(this.deps.store.get(), old)?.spaceId !== options.spaceId)
           )
             return 'stale' as const
+          // Asked for by nobody, and another agent of the comparison may have moved first.
+          if (
+            options.from !== undefined &&
+            overAccountLimit(this.deps.store.get(), old.taskId, toAccountId)
+          )
+            throw new Error(t('switching.notSwitched.compareLimit'))
           const target = switchTarget(this.deps.store.get(), old, toAccountId)
           if (RESUME_MODE[old.agent] === 'handoff') return 'handoff' as const
           const stopped = old.limitHit?.stoppedWork ?? [
@@ -1856,6 +1863,7 @@ export class SessionManager {
             prompt === null ? null : pendingPrompt(sessionId, prompt, 'continue', 'switch')
           this.deps.store.update((draft) => {
             const session = sessionIn(draft, sessionId)
+            noteLeftAccount(draft, session.taskId, old.accountId)
             session.accountId = toAccountId
             session.continuationBlocked = waitStopped(session.operatorWait)
             session.recoveryExhausted = false

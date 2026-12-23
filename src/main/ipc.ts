@@ -1026,6 +1026,8 @@ function molyHandlers({
       // Room under a higher ceiling may be what queued tasks of any project wait for.
       if (patch.tasksOnThisMac !== undefined)
         void orchestratorWork.checkSources(state.projects.map(({ id }) => id))
+      // A compared agent may wait for a higher account limit.
+      if (patch.compare?.maxAccounts !== undefined) limitPause.recheck()
       return state
     },
     updateSpace: async (spaceId, { permissionPolicy, ...patch }) => {
