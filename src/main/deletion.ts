@@ -10,6 +10,7 @@ import type {
   Task,
   TaskLoss
 } from '../shared/types'
+import { dropBrokenComparisons } from '../shared/comparison'
 import { deletionProjects, deletionRefusal, deletionTasks } from '../shared/deletion'
 import { messageOf } from '../shared/errors'
 import { t } from '../renderer/src/strings/t'
@@ -277,6 +278,7 @@ function dropProjects(d: DeletionDeps, projects: Project[]): void {
   d.store.update((draft) => {
     assertNotGrown(draft, projects)
     draft.projects = draft.projects.filter(({ id }) => !ids.has(id))
+    dropBrokenComparisons(draft)
   })
 }
 
