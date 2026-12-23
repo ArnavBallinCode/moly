@@ -89,15 +89,17 @@ export const addProject = (page: Page): Promise<string> =>
 export async function compare(
   page: Page,
   text: string,
-  agents: readonly AgentKind[] = AGENT_KINDS
+  agents: readonly AgentKind[] = AGENT_KINDS,
+  accounts: Partial<Record<AgentKind, string>> = {},
+  skillFlowId: string | null = null
 ): Promise<string> {
   const projectId = await addProject(page)
   return page.evaluate((input) => window.moly.startComparison(input), {
     projectId,
     title: 'Add tags',
     text,
-    skillFlowId: null,
-    agents: agents.map((agent) => ({ agent, accountId: accountOf(agent) }))
+    skillFlowId,
+    agents: agents.map((agent) => ({ agent, accountId: accounts[agent] ?? accountOf(agent) }))
   })
 }
 
