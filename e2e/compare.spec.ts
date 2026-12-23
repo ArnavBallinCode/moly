@@ -120,7 +120,10 @@ test('rejecting every result merges nothing and deletes every worktree, branch a
 })
 
 test('a review preset picked in the dialog checks the work of every agent', async () => {
-  const launched = await launchWithSkillFlow((dir, state) => addAccounts(dir, state, ['codex']))
+  const launched = await launchWithSkillFlow((dir, state) => {
+    state.settings.compare.skillFlowId = 'flow'
+    return addAccounts(dir, state, ['codex'])
+  })
   const { page } = launched
   try {
     await addProjectOnFirstRun(page)
