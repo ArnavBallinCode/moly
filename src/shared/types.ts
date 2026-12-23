@@ -41,6 +41,7 @@ import type {
 } from './orchestrator/state'
 import type { BatchInput, PickerMode, PinsState } from './frontend-mode'
 import type { AgentTurn, RestorePoint, RestorePreview } from './checkpoint'
+import type { Comparison } from './comparison'
 import type { EditState, Inspector, StyleEdit } from './direct-edit'
 import type { DeviceId } from './preview-device'
 import type { MachineHold, MachineStatus } from './core-budget'
@@ -1272,6 +1273,7 @@ export interface AppState {
   spaces: Space[]
   projects: Project[]
   tasks: Task[]
+  comparisons: Comparison[]
   sessions: Session[]
   pendingPrompts: PendingPrompt[]
   linearAccounts: LinearAccount[]

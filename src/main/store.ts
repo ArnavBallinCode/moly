@@ -25,6 +25,8 @@ import { rememberOpenedSession, validSelection } from '../shared/selection'
 import { isPositiveInteger } from '../shared/numbers'
 import { isMacLimit } from '../shared/task-limit'
 import { STAR_SCENES } from '../shared/star-scenes'
+import { dropBrokenComparisons } from '../shared/comparison'
+import { validComparisons } from './compare/saved'
 import {
   AGENT_KINDS,
   SKILL_AGENT_ACCESS,
@@ -109,6 +111,7 @@ export function defaultState(): AppState {
     ],
     projects: [],
     tasks: [],
+    comparisons: [],
     sessions: [],
     pendingPrompts: [],
     linearAccounts: [],
@@ -214,6 +217,8 @@ export function normalizeState(raw: unknown): AppState {
     project.overrides ??= {}
     project.secrets ??= []
   }
+  state.comparisons ??= []
+  dropBrokenComparisons(state)
   migrateSpaceMergePolicy(state)
   state.settings.mergePolicy ??= 'pr'
   migrateSpaceSkillFlow(state)
@@ -1151,6 +1156,7 @@ export function validStateShape(value: unknown): value is Record<string, unknown
     validMcpSettings(value) &&
     optional(value['offeredClipboardImages'], stringList) &&
     optional(value['outsideApps'], validOutsideApps) &&
+    optional(value['comparisons'], validComparisons) &&
     optional(value['schedules'], validSchedules) &&
     optional(
       value['agentProcesses'],

@@ -107,6 +107,125 @@ export const orchestrator: Pick<Translation<'fr'>, KeysOf<'orchestrator'>> = {
       stop: 'Arrêter'
     }
   },
+  compare: {
+    title: 'Comparaison',
+    taskTitle: '{title} · {agent}',
+    held: 'Ce travail est encore en cours de comparaison. Choisissez d’abord un résultat ou rejetez-les tous.',
+    discarding: 'Ce worktree est en cours de suppression',
+    notLocal:
+      'Ce projet a un dépôt distant, Moly ne peut donc pas fusionner dans le dossier local le résultat que vous choisissez. Comparer des agents ne marche que dans les projets qui n’en ont pas.',
+    notCompared: '{agent} ne fait pas partie de cette comparaison.',
+    notReady: '{agent} n’a pas encore de résultat à utiliser.',
+    nothingToMerge:
+      '{agent} n’a fait aucun commit qui ne soit pas déjà dans votre dossier local, il n’y a donc rien à fusionner.',
+    decided: 'Vous avez déjà tranché cette comparaison.',
+    undecided: 'Choisissez d’abord un résultat ou rejetez-les tous.',
+    discardFailed: 'Impossible de supprimer le worktree de {agent} : {message}',
+    cutOff: 'Moly s’est fermée avant de pouvoir lancer cet agent.',
+    start: {
+      agents: 'Comparer des agents',
+      about:
+        'Confiez le même travail à 2 ou 3 agents, chacun dans son propre worktree. Vous choisissez un résultat, et Moly ne fusionne que celui-là.',
+      text: 'Ce qu’il faut construire',
+      textPlaceholder: 'Décrivez le travail. Chaque agent reçoit les mêmes mots.',
+      choose: 'Agents (2 ou 3)',
+      pickMore: 'Choisissez au moins 2 agents à comparer.',
+      accounts: 'Comptes',
+      accountOf: 'Compte pour {agent}',
+      createsBranches: {
+        one: 'Crée {count} branche depuis',
+        many: 'Crée {count} branches depuis'
+      },
+      submit: { one: 'Lancer {count} agent', many: 'Lancer {count} agents' }
+    },
+    comparing: { one: 'Comparaison de {count} agent', many: 'Comparaison de {count} agents' },
+    ready: {
+      one: '{count} résultat prêt à comparer',
+      many: '{count} résultats prêts à comparer'
+    },
+    noneReady: 'Aucun agent n’a terminé avec un résultat à utiliser',
+    unfinished: 'Votre décision est encore en cours d’application',
+    results: 'Comparer les résultats',
+    open: 'Ouvrir la comparaison',
+    menu: 'Actions de la comparaison {title}',
+    remove: 'Retirer de la liste',
+    state: {
+      starting: 'Démarrage',
+      running: 'Au travail',
+      waiting: 'Vous attend',
+      paused: 'En pause',
+      finished: 'Terminé',
+      stopped: 'Arrêté',
+      failed: 'Échec',
+      removed: 'Supprimé',
+      merged: 'Fusionné',
+      undone: 'Fusion annulée',
+      discarded: 'Écarté'
+    },
+    page: {
+      intro:
+        'Les agents font le même travail, chacun dans son propre worktree. Lisez ce que chacun a fait, puis choisissez-en un. Moly ne fusionne que celui-là.',
+      rejectAll: 'Tout rejeter',
+      workedFor: 'a travaillé {time}',
+      account: 'avec {account}',
+      report: 'Ce que {agent} dit avoir fait',
+      noReport: '{agent} n’a pas laissé de message final.',
+      notDone: '{agent} n’a pas encore terminé.',
+      whyFailed: 'Pourquoi il s’est arrêté',
+      notStarted: 'Moly n’a pas pu lancer cet agent',
+      openChat: 'Ouvrir le chat',
+      use: 'Utiliser celui-ci',
+      stillWorking:
+        'Vous pourrez utiliser ce résultat quand {agent} y aura travaillé et se sera arrêté.',
+      deletedNote: 'Le worktree, sa branche et ses chats sont supprimés.',
+      kept: 'Fusionné dans votre dossier local.',
+      undoneNote: 'La fusion a été annulée. Le worktree et sa branche sont toujours là.',
+      undo: 'Annuler cette fusion'
+    },
+    refused: {
+      title: 'Le travail de {agent} n’a pas été fusionné, et rien n’a été supprimé.',
+      clash:
+        'Votre dossier a changé aux mêmes endroits que le travail de {agent}, git ne peut donc pas les réunir. Choisissez un autre résultat, ou demandez à {agent} dans son chat de résoudre le conflit.',
+      inFolder: 'Votre dossier local contient déjà le travail de {agent}.',
+      retry: 'Réessayer'
+    },
+    banner: {
+      merging: 'Fusion du résultat de {agent}…',
+      discarding: 'Suppression des worktrees que vous n’avez pas gardés…',
+      finish: 'Terminer la suppression',
+      merged: 'Le résultat de {agent} est fusionné dans votre dossier local.',
+      mergedNote:
+        'Les autres worktrees, leurs branches et leurs chats sont supprimés. Le compte rendu de chaque agent est gardé ici.',
+      undone: 'La fusion de {agent} a été annulée.',
+      undoneNote:
+        'Votre dossier local est revenu à son état d’avant. Le worktree de {agent} est toujours là ; les résultats supprimés ne reviennent pas.',
+      rejected: 'Vous avez rejeté tous les résultats. Rien n’a été fusionné.',
+      rejectedNote:
+        'Tous les worktrees, leurs branches et leurs chats sont supprimés. Le compte rendu de chaque agent est gardé ici.'
+    },
+    pick: {
+      title: 'Fusionner le résultat de {agent} ?',
+      merge: 'Moly fusionne la branche {branch} dans votre dossier local.',
+      deletes:
+        'Elle supprime ensuite le worktree, la branche et les chats de tous les autres agents ({agents}), fichiers sans commit compris. Ils ne reviennent pas, même si vous annulez la fusion.',
+      stops: 'Les agents encore au travail sont arrêtés.',
+      refused: 'Si la fusion est refusée, rien n’est supprimé.',
+      confirm: 'Fusionner le résultat de {agent}',
+      busy: 'Fusion…'
+    },
+    reject: {
+      title: 'Rejeter tous les résultats ?',
+      body: 'Rien n’est fusionné. Moly supprime tous les worktrees, branches et chats de cette comparaison, fichiers sans commit compris. C’est irréversible.',
+      confirm: 'Tout rejeter',
+      busy: 'Suppression…'
+    },
+    undo: {
+      title: 'Annuler la fusion de {agent} ?',
+      body: 'Moly remet votre dossier local dans son état d’avant la fusion. Le worktree de {agent} reste. Les résultats que vous n’avez pas gardés ont été supprimés et ne reviennent pas.',
+      confirm: 'Annuler cette fusion',
+      busy: 'Annulation…'
+    }
+  },
   startGate: {
     queued: 'En file : {reason}',
     notStarted: 'Agent non démarré : {reason}',

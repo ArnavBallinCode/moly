@@ -104,6 +104,124 @@ export const orchestrator: Pick<Translation<'es'>, KeysOf<'orchestrator'>> = {
       stop: 'Detener'
     }
   },
+  compare: {
+    title: 'Comparación',
+    taskTitle: '{title} · {agent}',
+    held: 'Este trabajo aún se está comparando. Primero elige un resultado o recházalos todos.',
+    discarding: 'Este worktree se está eliminando',
+    notLocal:
+      'Este proyecto tiene un remoto, así que Moly no puede fusionar en la carpeta local el resultado que elijas. Comparar agentes solo funciona en proyectos sin remoto.',
+    notCompared: '{agent} no participa en esta comparación.',
+    notReady: '{agent} aún no tiene un resultado que usar.',
+    nothingToMerge:
+      '{agent} no hizo ningún commit que no esté ya en tu carpeta local, así que no hay nada que fusionar.',
+    decided: 'Ya decidiste esta comparación.',
+    undecided: 'Primero elige un resultado o recházalos todos.',
+    discardFailed: 'No se pudo eliminar el worktree de {agent}: {message}',
+    cutOff: 'Moly se cerró antes de poder arrancar este agente.',
+    start: {
+      agents: 'Comparar agentes',
+      about:
+        'Encarga el mismo trabajo a 2 o 3 agentes, cada uno en su propio worktree. Tú eliges un resultado y Moly fusiona solo ese.',
+      text: 'Qué construir',
+      textPlaceholder: 'Describe el trabajo. Todos los agentes reciben las mismas palabras.',
+      choose: 'Agentes (2 o 3)',
+      pickMore: 'Elige al menos 2 agentes para comparar.',
+      accounts: 'Cuentas',
+      accountOf: 'Cuenta para {agent}',
+      createsBranches: {
+        one: 'Crea {count} rama desde',
+        many: 'Crea {count} ramas desde'
+      },
+      submit: { one: 'Iniciar {count} agente', many: 'Iniciar {count} agentes' }
+    },
+    comparing: { one: 'Comparando {count} agente', many: 'Comparando {count} agentes' },
+    ready: {
+      one: '{count} resultado listo para comparar',
+      many: '{count} resultados listos para comparar'
+    },
+    noneReady: 'Ningún agente terminó con un resultado que usar',
+    unfinished: 'Tu decisión aún se está aplicando',
+    results: 'Comparar resultados',
+    open: 'Abrir comparación',
+    menu: 'Acciones de la comparación {title}',
+    remove: 'Quitar de la lista',
+    state: {
+      starting: 'Arrancando',
+      running: 'Trabajando',
+      waiting: 'Te espera',
+      paused: 'En pausa',
+      finished: 'Terminado',
+      stopped: 'Detenido',
+      failed: 'Falló',
+      removed: 'Eliminado',
+      merged: 'Fusionado',
+      undone: 'Fusión deshecha',
+      discarded: 'Descartado'
+    },
+    page: {
+      intro:
+        'Los agentes hacen el mismo trabajo, cada uno en su propio worktree. Lee qué hizo cada uno y elige uno. Moly fusiona solo ese.',
+      rejectAll: 'Rechazar todos',
+      workedFor: 'trabajó {time}',
+      account: 'con {account}',
+      report: 'Qué dice {agent} que hizo',
+      noReport: '{agent} no dejó un mensaje final.',
+      notDone: '{agent} aún no ha terminado.',
+      whyFailed: 'Por qué se detuvo',
+      notStarted: 'Moly no pudo arrancar este agente',
+      openChat: 'Abrir chat',
+      use: 'Usar este',
+      stillWorking: 'Podrás usar este resultado cuando {agent} haya trabajado en él y se detenga.',
+      deletedNote: 'El worktree, su rama y sus chats están eliminados.',
+      kept: 'Fusionado en tu carpeta local.',
+      undoneNote: 'La fusión se deshizo. El worktree y su rama siguen aquí.',
+      undo: 'Deshacer esta fusión'
+    },
+    refused: {
+      title: 'El trabajo de {agent} no se fusionó y no se eliminó nada.',
+      clash:
+        'Tu carpeta cambió en los mismos sitios que el trabajo de {agent}, así que git no puede combinarlos. Elige otro resultado o pide a {agent} en su chat que corrija el conflicto.',
+      inFolder: 'Tu carpeta local ya tiene el trabajo de {agent}.',
+      retry: 'Reintentar'
+    },
+    banner: {
+      merging: 'Fusionando el resultado de {agent}…',
+      discarding: 'Eliminando los worktrees que no conservaste…',
+      finish: 'Terminar de eliminar',
+      merged: 'El resultado de {agent} está fusionado en tu carpeta local.',
+      mergedNote:
+        'Los demás worktrees, sus ramas y sus chats están eliminados. Lo que informó cada agente se conserva aquí.',
+      undone: 'La fusión de {agent} se deshizo.',
+      undoneNote:
+        'Tu carpeta local está como antes. El worktree de {agent} sigue aquí; los resultados eliminados no vuelven.',
+      rejected: 'Rechazaste todos los resultados. No se fusionó nada.',
+      rejectedNote:
+        'Todos los worktrees, sus ramas y sus chats están eliminados. Lo que informó cada agente se conserva aquí.'
+    },
+    pick: {
+      title: '¿Fusionar el resultado de {agent}?',
+      merge: 'Moly fusiona la rama {branch} en tu carpeta local.',
+      deletes:
+        'Después elimina el worktree, la rama y los chats de todos los demás agentes ({agents}), incluidos los archivos sin commit. No vuelven, ni siquiera al deshacer la fusión.',
+      stops: 'Los agentes que siguen trabajando se detienen.',
+      refused: 'Si la fusión no se puede hacer, no se elimina nada.',
+      confirm: 'Fusionar el resultado de {agent}',
+      busy: 'Fusionando…'
+    },
+    reject: {
+      title: '¿Rechazar todos los resultados?',
+      body: 'No se fusiona nada. Moly elimina todos los worktrees, ramas y chats de esta comparación, incluidos los archivos sin commit. Esto no se puede deshacer.',
+      confirm: 'Rechazar todos',
+      busy: 'Eliminando…'
+    },
+    undo: {
+      title: '¿Deshacer la fusión de {agent}?',
+      body: 'Moly deja tu carpeta local como estaba antes de la fusión. El worktree de {agent} se queda. Los resultados que no conservaste se eliminaron y no vuelven.',
+      confirm: 'Deshacer esta fusión',
+      busy: 'Deshaciendo…'
+    }
+  },
   startGate: {
     queued: 'En cola: {reason}',
     notStarted: 'Agente no iniciado: {reason}',

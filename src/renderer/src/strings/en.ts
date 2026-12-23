@@ -1283,6 +1283,8 @@ export const en = {
       'Commit on your branch and stop once the work is done and verified. Do not push, open a pull request or merge; the human integrates.',
     localFolder:
       'Commit on your branch and stop once the work is done and verified. Do not push, open a pull request or merge; Moly brings the work into the local folder.',
+    compared:
+      'Commit all of your work on your branch and stop once it is done and verified. Do not push, open a pull request or merge; the human decides whether Moly merges it.',
     worktree: 'You work in a git worktree on the branch {branch}.',
     manual: 'Commit on your branch. Never push to or merge into {branch}; the human integrates.',
     pr: 'When the work is done and verified, push your branch and open a pull request with gh pr create. Never merge it and never push to {branch}.',
@@ -1396,6 +1398,124 @@ export const en = {
         'These files in the worktree have changes not committed yet:\n{files}\n\nCommit these files, and only these, then stop.',
       fixClash:
         'Your branch clashes with newer changes on {target} in the local folder, in {files}. Merge {target} into your branch, resolve the conflicts, run the tests that cover the files you touched, commit, and stop.'
+    }
+  },
+  compare: {
+    title: 'Compare',
+    taskTitle: '{title} · {agent}',
+    held: 'This work is still being compared. Pick a result or reject them all first.',
+    discarding: 'This worktree is being deleted',
+    notLocal:
+      'This project has a remote, so Moly cannot merge the result you pick into the local folder. Compare agents works only in projects without one.',
+    notCompared: '{agent} is not part of this comparison.',
+    notReady: '{agent} has no result to use yet.',
+    nothingToMerge:
+      '{agent} committed nothing that your local folder does not have, so there is nothing to merge.',
+    decided: 'You have already decided this comparison.',
+    undecided: 'Pick a result or reject them all first.',
+    discardFailed: 'Could not delete the worktree of {agent}: {message}',
+    cutOff: 'Moly quit before it could start this agent.',
+    start: {
+      agents: 'Compare agents',
+      about:
+        'Give 2 or 3 agents the same work, each in its own worktree. You pick one result, and Moly merges only that one.',
+      text: 'What to build',
+      textPlaceholder: 'Describe the work. Every agent gets the same words.',
+      choose: 'Agents (2 or 3)',
+      pickMore: 'Pick at least 2 agents to compare.',
+      accounts: 'Accounts',
+      accountOf: 'Account for {agent}',
+      createsBranches: {
+        one: 'Creates {count} branch from',
+        many: 'Creates {count} branches from'
+      },
+      submit: { one: 'Start {count} agent', many: 'Start {count} agents' }
+    },
+    comparing: { one: 'Comparing {count} agent', many: 'Comparing {count} agents' },
+    ready: {
+      one: '{count} result is ready to compare',
+      many: '{count} results are ready to compare'
+    },
+    noneReady: 'No agent finished with a result to use',
+    unfinished: 'Your decision is still being carried out',
+    results: 'Compare results',
+    open: 'Open comparison',
+    menu: 'Actions for the comparison {title}',
+    remove: 'Remove from the list',
+    state: {
+      starting: 'Starting',
+      running: 'Working',
+      waiting: 'Waiting for you',
+      paused: 'Paused',
+      finished: 'Finished',
+      stopped: 'Stopped',
+      failed: 'Failed',
+      removed: 'Deleted',
+      merged: 'Merged',
+      undone: 'Merge undone',
+      discarded: 'Discarded'
+    },
+    page: {
+      intro:
+        'The agents do the same work, each in its own worktree. Read what each one did, then pick one. Moly merges only that one.',
+      rejectAll: 'Reject all',
+      workedFor: 'worked for {time}',
+      account: 'on {account}',
+      report: 'What {agent} says it did',
+      noReport: '{agent} left no final message.',
+      notDone: '{agent} has not finished yet.',
+      whyFailed: 'Why it stopped',
+      notStarted: 'Moly could not start this agent',
+      openChat: 'Open chat',
+      use: 'Use this one',
+      stillWorking: 'You can use this result once {agent} has worked on it and stopped.',
+      deletedNote: 'The worktree, its branch and its chats are deleted.',
+      kept: 'Merged into your local folder.',
+      undoneNote: 'The merge was undone. The worktree and its branch are still here.',
+      undo: 'Undo this merge'
+    },
+    refused: {
+      title: 'The work of {agent} was not merged, and nothing was deleted.',
+      clash:
+        'Your folder changed in the same places as the work of {agent}, so git cannot combine them. Pick another result, or ask {agent} in its chat to fix the clash.',
+      inFolder: 'Your local folder already has the work of {agent}.',
+      retry: 'Try again'
+    },
+    banner: {
+      merging: 'Merging the result of {agent}…',
+      discarding: 'Deleting the worktrees you did not keep…',
+      finish: 'Finish deleting',
+      merged: 'The result of {agent} is merged into your local folder.',
+      mergedNote:
+        'The other worktrees, their branches and their chats are deleted. What each agent reported is kept here.',
+      undone: 'The merge of {agent} was undone.',
+      undoneNote:
+        'Your local folder is back as it was before. The worktree of {agent} is still here; the deleted results do not come back.',
+      rejected: 'You rejected every result. Nothing was merged.',
+      rejectedNote:
+        'All of the worktrees, their branches and their chats are deleted. What each agent reported is kept here.'
+    },
+    pick: {
+      title: 'Merge the result of {agent}?',
+      merge: 'Moly merges the branch {branch} into your local folder.',
+      deletes:
+        'Then it deletes the worktree, branch and chats of every other agent ({agents}), uncommitted files included. They do not come back, not even when you undo the merge.',
+      stops: 'Agents that are still working are stopped.',
+      refused: 'If the merge is refused, nothing is deleted.',
+      confirm: 'Merge the result of {agent}',
+      busy: 'Merging…'
+    },
+    reject: {
+      title: 'Reject every result?',
+      body: 'Nothing is merged. Moly deletes every worktree, branch and chat of this comparison, uncommitted files included. This cannot be undone.',
+      confirm: 'Reject all',
+      busy: 'Deleting…'
+    },
+    undo: {
+      title: 'Undo the merge of {agent}?',
+      body: 'Moly puts your local folder back as it was before the merge. The worktree of {agent} stays. The results you did not keep were deleted and do not come back.',
+      confirm: 'Undo this merge',
+      busy: 'Undoing…'
     }
   },
   limitPause: {
@@ -2770,6 +2890,7 @@ export const en = {
       },
       reason: {
         openSession: 'an open session',
+        comparing: 'still being compared',
         recent: 'newer than {days} days',
         noPrPolicy: 'no pull request policy',
         noGithub: 'GitHub unavailable',
@@ -5924,6 +6045,7 @@ export const en = {
       project: 'Unknown project {id}',
       space: 'Unknown space {id}',
       task: 'Unknown worktree {id}',
+      comparison: 'Unknown comparison {id}',
       session: 'Unknown session {id}',
       prompt: 'Unknown prompt {id}',
       account: 'Unknown account {id}',
