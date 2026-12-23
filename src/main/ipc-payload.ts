@@ -100,6 +100,12 @@ import {
   type PackRef,
   type TargetScope
 } from '../shared/types'
+import {
+  MAX_COMPARED,
+  MIN_COMPARED,
+  type ComparedAgent,
+  type ComparisonInput
+} from '../shared/comparison'
 import { JIRA_KEY } from '../shared/jira'
 import type { OrchestratorLimits } from '../shared/orchestrator/state'
 import { FAST_MODE_CHOICES, WORK_SOURCES } from '../shared/orchestrator/state'
@@ -664,6 +670,31 @@ const newTask: Check<NewTaskInput> = (value, name) => {
     title: text(input['title'], `${name}.title`),
     accountId: optional(id)(input.accountId, `${name}.accountId`),
     agent: agent(input['agent'], `${name}.agent`)
+  }
+}
+
+const comparedAgents: Check<ComparedAgent[]> = (value, name) => {
+  if (!Array.isArray(value) || value.length < MIN_COMPARED || value.length > MAX_COMPARED)
+    return invalid(name)
+  const agents = value.map((item, index) => {
+    const path = `${name}.${index}`
+    const fields = exactRecord(item, path, ['agent', 'accountId'])
+    return {
+      agent: agent(fields.agent, `${path}.agent`),
+      accountId: id(fields.accountId, `${path}.accountId`)
+    }
+  })
+  return new Set(agents.map(({ agent }) => agent)).size === agents.length ? agents : invalid(name)
+}
+
+const comparison: Check<ComparisonInput> = (value, name) => {
+  const input = exactRecord(value, name, ['projectId', 'title', 'text', 'skillFlowId', 'agents'])
+  return {
+    projectId: id(input.projectId, `${name}.projectId`),
+    title: text(input.title, `${name}.title`),
+    text: nonBlankText(input.text, `${name}.text`),
+    skillFlowId: nullableId(input.skillFlowId, `${name}.skillFlowId`),
+    agents: comparedAgents(input.agents, `${name}.agents`)
   }
 }
 
@@ -1291,6 +1322,14 @@ const PAYLOADS: { [M in MolyMethod]: Params<Parameters<MolyApi[M]>> } = {
   showStorageFolder: [['key', oneOf(STORAGE_KEYS)]],
   freeStorage: [['requests', freeRequests]],
   createTask: [['input', newTask]],
+  startComparison: [['input', comparison]],
+  pickComparison: [
+    ['comparisonId', id],
+    ['agent', agent]
+  ],
+  rejectComparison: [['comparisonId', id]],
+  finishComparison: [['comparisonId', id]],
+  removeComparison: [['comparisonId', id]],
   adoptTask: [['input', adoptTask]],
   getTaskBase: [['projectId', id]],
   listTaskSources: [['projectId', id]],

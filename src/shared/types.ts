@@ -41,7 +41,7 @@ import type {
 } from './orchestrator/state'
 import type { BatchInput, PickerMode, PinsState } from './frontend-mode'
 import type { AgentTurn, RestorePoint, RestorePreview } from './checkpoint'
-import type { Comparison } from './comparison'
+import type { Comparison, ComparisonInput } from './comparison'
 import type { EditState, Inspector, StyleEdit } from './direct-edit'
 import type { DeviceId } from './preview-device'
 import type { MachineHold, MachineStatus } from './core-budget'
@@ -1924,6 +1924,16 @@ export interface MolyApi {
   showStorageFolder(key: StorageKey): Promise<void>
   freeStorage(requests: FreeRequest[]): Promise<void>
   createTask(input: NewTaskInput): Promise<{ task: Task; session: Session }>
+  // Makes one worktree per agent and sends each the text; gives the comparison's id.
+  startComparison(input: ComparisonInput): Promise<string>
+  // Merges the agent's work, then deletes the other worktrees. Refused, nothing changes and the bar
+  // says why.
+  pickComparison(comparisonId: string, agent: AgentKind): Promise<LocalMergeBar>
+  rejectComparison(comparisonId: string): Promise<void>
+  // Goes on with a deletion that failed partway.
+  finishComparison(comparisonId: string): Promise<void>
+  // Takes a decided comparison off the lists.
+  removeComparison(comparisonId: string): Promise<void>
   createSession(input: {
     accountId?: string
     taskId: string

@@ -1,0 +1,449 @@
+import { existsSync } from 'node:fs'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  finishComparison,
+  pickComparison,
+  rejectComparison,
+  removeComparison
+} from '../../src/main/compare/decide'
+import type { CompareDeps } from '../../src/main/compare/deps'
+import { recoverComparisons } from '../../src/main/compare/recover'
+import { startComparison } from '../../src/main/compare/start'
+import { noteComparedTurn } from '../../src/main/compare/turns'
+import { pullIdleBranches } from '../../src/main/finish/idle-pull'
+import {
+  handToOrchestrator,
+  localMergeAtTurnEnd,
+  mergeIntoLocal,
+  readLocalMerge,
+  undoLocalMerge,
+  type LocalMergeDeps
+} from '../../src/main/finish/local-merge'
+import { createTaskWorktree } from '../../src/main/git'
+import { KeyedQueue } from '../../src/main/keyed-queue'
+import { defaultState } from '../../src/main/store'
+import {
+  forgetComparedTask,
+  linkMember,
+  type Comparison,
+  type ComparisonInput
+} from '../../src/shared/comparison'
+import { newOrchestrator } from '../../src/shared/orchestrator/state'
+import type { AgentKind, AppState, Task, TurnEnd } from '../../src/shared/types'
+import { t } from '../../src/renderer/src/strings/t'
+import { fixtureGitEnv, runGit } from '../fixtures/git'
+import { sessionOf, taskOf } from '../fixtures/session'
+
+vi.mock('electron', () => ({ app: { getPath: () => '/tmp/moly' } }))
+
+const AGENTS: AgentKind[] = ['claude', 'codex', 'grok']
+let root: string
+let repo: string
+let env: NodeJS.ProcessEnv
+let state: AppState
+let d: CompareDeps
+let base: string
+const sent: [string, string][] = []
+const refuseStart = new Set<AgentKind>()
+const locked = new Set<string>()
+const report = vi.fn<(message: string) => void>()
+const flush = vi.fn(async () => undefined)
+const handOver = vi.fn<LocalMergeDeps['handOver']>(async () => null)
+
+const git = (...args: string[]): Promise<string> => runGit(env, repo, ...args)
+const main = (): Promise<string> => git('rev-parse', 'main')
+const branches = async (): Promise<string[]> =>
+  (await git('for-each-ref', '--format=%(refname:short)', 'refs/heads')).split('\n')
+const worktrees = async (): Promise<number> =>
+  (await git('worktree', 'list')).split('\n').length - 1
+const only = (): Comparison => state.comparisons[0]
+
+const createTask: CompareDeps['sessions']['createTask'] = async (input) => {
+  if (refuseStart.has(input.agent)) throw new Error(`${input.agent} cannot start`)
+  const worktree = await createTaskWorktree({
+    repoPath: repo,
+    root: join(root, 'worktrees'),
+    spaceSlug: 'space',
+    projectSlug: 'repo',
+    title: input.title,
+    startAt: input.startAt,
+    env
+  })
+  const task: Task = taskOf(input.agent, { ...worktree, title: input.title })
+  const session = sessionOf(input.agent, { taskId: task.id, agent: input.agent })
+  state.tasks.push(task)
+  state.sessions.push(session)
+  if (input.comparisonId)
+    linkMember(state, input.comparisonId, input.agent, {
+      taskId: task.id,
+      sessionId: session.id,
+      branch: task.branch
+    })
+  return { task, session }
+}
+
+const lockTask: CompareDeps['sessions']['lockTask'] = (taskId) => {
+  if (locked.has(taskId)) throw new Error('busy')
+  locked.add(taskId)
+  return {
+    stopAdapters: async () => undefined,
+    removeSessions: async () => {
+      state.sessions = state.sessions.filter((session) => session.taskId !== taskId)
+    },
+    forget: async () => {
+      forgetComparedTask(state, taskId)
+      state.tasks = state.tasks.filter(({ id }) => id !== taskId)
+    },
+    unlock: () => void locked.delete(taskId)
+  }
+}
+
+function ended(agent: AgentKind, patch: Partial<TurnEnd> = {}): TurnEnd {
+  return {
+    started: true,
+    sessionId: agent,
+    origins: ['user'],
+    stopReason: 'end_turn',
+    error: null,
+    finalMessage: `${agent} is done`,
+    ...patch
+  }
+}
+
+async function finish(agent: AgentKind, file = 'tags.txt', text = `${agent}\n`): Promise<void> {
+  const task = state.tasks.find(({ id }) => id === agent)
+  if (!task) throw new Error(`No task for ${agent}`)
+  await writeFile(join(task.worktreePath, file), text)
+  await runGit(env, task.worktreePath, 'add', file)
+  await runGit(env, task.worktreePath, 'commit', '-qm', `Write ${file}`)
+  Object.assign(state.sessions.find(({ id }) => id === agent) ?? {}, {
+    hasRunTurn: true,
+    status: 'idle'
+  })
+  noteComparedTurn(d, ended(agent))
+}
+
+const input = (patch: Partial<ComparisonInput> = {}): ComparisonInput => ({
+  projectId: 'project',
+  title: 'Add tags',
+  text: 'Add tags to notes',
+  skillFlowId: 'review',
+  agents: AGENTS.map((agent) => ({ agent, accountId: `${agent}-account` })),
+  ...patch
+})
+
+async function ready(): Promise<string> {
+  const id = await startComparison(d, input())
+  for (const agent of AGENTS) await finish(agent)
+  return id
+}
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), 'moly-compare-'))
+  repo = join(root, 'repo')
+  env = fixtureGitEnv(root)
+  await runGit(env, root, 'init', '-q', '-b', 'main', repo)
+  await writeFile(join(repo, 'README.md'), 'fixture\n')
+  await git('add', '.')
+  await git('commit', '-qm', 'Initial fixture')
+  base = await main()
+  state = defaultState()
+  state.projects.push({
+    id: 'project',
+    spaceId: state.spaces[0].id,
+    repoPath: repo,
+    name: 'repo',
+    slug: 'repo',
+    secrets: [],
+    overrides: {}
+  })
+  sent.length = 0
+  refuseStart.clear()
+  locked.clear()
+  vi.clearAllMocks()
+  const store = {
+    get: () => state,
+    update: (change: (draft: AppState) => void) => {
+      change(state)
+      return state
+    },
+    flush
+  }
+  const sessions = {
+    createTask,
+    lockTask,
+    getTaskBase: async () => 'refs/heads/main',
+    sendPrompt: async (id: string, text: string) => {
+      sent.push([id, text])
+      return {}
+    },
+    cancel: async (id: string) => {
+      const session = state.sessions.find((session) => session.id === id)
+      if (session) session.status = 'idle'
+    },
+    transition: async <T>(_: string, step: () => T | Promise<T>): Promise<T> => step(),
+    transcriptSnapshot: () => [],
+    notice: vi.fn()
+  }
+  d = {
+    store,
+    sessions,
+    localMerge: {
+      store,
+      sessions,
+      orchestrators: { get: () => newOrchestrator('project', []) },
+      handOver,
+      gitEnv: async () => env,
+      report,
+      queue: new KeyedQueue()
+    },
+    startOptions: ({ accountId, skillFlowId }) => ({ accountId, skillFlowId }),
+    dropLimitWait: vi.fn(),
+    gitEnv: async () => env,
+    report,
+    queue: new KeyedQueue()
+  }
+})
+
+afterEach(async () => {
+  await rm(root, { recursive: true, force: true })
+})
+
+describe('starting a comparison', () => {
+  it('makes one worktree per agent from one commit and sends each the same text', async () => {
+    await startComparison(d, input())
+    expect(state.tasks.map(({ baseCommit }) => baseCommit)).toEqual([base, base, base])
+    expect(sent).toEqual(AGENTS.map((agent) => [agent, 'Add tags to notes']))
+    expect(only()).toMatchObject({
+      baseCommit: base,
+      decision: null,
+      members: AGENTS.map((agent) => ({ agent, taskId: agent, sent: true }))
+    })
+    expect(await branches()).toHaveLength(4)
+  })
+
+  it('takes a title from the first line of the text when none is given', async () => {
+    await startComparison(d, input({ title: ' ', text: 'Fix the login\nand more' }))
+    expect(only().title).toBe('Fix the login')
+  })
+
+  it('goes on without an agent that cannot start, and keeps nothing when none can', async () => {
+    refuseStart.add('codex')
+    await startComparison(d, input())
+    expect(only().members[1]).toMatchObject({ taskId: null, notStarted: 'codex cannot start' })
+    expect(sent.map(([id]) => id)).toEqual(['claude', 'grok'])
+
+    state.comparisons = []
+    for (const agent of AGENTS) refuseStart.add(agent)
+    await expect(startComparison(d, input())).rejects.toThrow('claude cannot start')
+    expect(state.comparisons).toEqual([])
+  })
+
+  it('refuses a project with a remote before it makes anything', async () => {
+    await git('remote', 'add', 'origin', join(root, 'none.git'))
+    await expect(startComparison(d, input())).rejects.toThrow(t('compare.notLocal'))
+    expect(state.comparisons).toEqual([])
+    expect(await branches()).toEqual(['main'])
+  })
+})
+
+describe('work that is still being compared', () => {
+  it('is never merged, pulled or handed over, whatever ends, reads or asks', async () => {
+    await ready()
+    const local = d.localMerge
+    expect(state.projects[0].overrides.localMerge).toBeUndefined()
+    await localMergeAtTurnEnd(local, ended('claude'))
+    expect(await readLocalMerge(local, 'claude')).toEqual({ kind: 'none' })
+    await expect(mergeIntoLocal(local, 'claude', false)).rejects.toThrow(t('localMerge.notOffered'))
+    await handToOrchestrator(local, 'claude', 'branch', true)
+    expect(state.tasks[0].localMerge?.given).toBeUndefined()
+    expect(await main()).toBe(base)
+
+    const tip = await git('rev-parse', state.tasks[0].branch)
+    await writeFile(join(repo, 'other.txt'), 'by hand\n')
+    await git('add', '.')
+    await git('commit', '-qm', 'By hand')
+    await pullIdleBranches(local, report, () => false)
+    expect(await git('rev-parse', state.tasks[0].branch)).toBe(tip)
+    expect(report).not.toHaveBeenCalled()
+  })
+
+  it('leaves an ordinary task of the project to merge on its own', async () => {
+    await ready()
+    const { task } = await createTask({ projectId: 'project', title: 'Own', agent: 'claude' })
+    task.id = 'own'
+    Object.assign(state.sessions[3], { id: 'own', taskId: 'own' })
+    await writeFile(join(task.worktreePath, 'own.txt'), 'own\n')
+    await runGit(env, task.worktreePath, 'add', '.')
+    await runGit(env, task.worktreePath, 'commit', '-qm', 'Own')
+    await localMergeAtTurnEnd(d.localMerge, { ...ended('claude'), sessionId: 'own' })
+    expect(existsSync(join(repo, 'own.txt'))).toBe(true)
+    expect(existsSync(join(repo, 'tags.txt'))).toBe(false)
+  })
+})
+
+describe('picking a result', () => {
+  it('merges it once, however often it is asked for, and deletes the others', async () => {
+    const id = await ready()
+    const picks = await Promise.all([
+      pickComparison(d, id, 'codex'),
+      pickComparison(d, id, 'codex')
+    ])
+    expect(picks).toEqual([{ kind: 'merged' }, { kind: 'merged' }])
+    expect(await git('rev-list', '--count', '--merges', 'main')).toBe('1')
+    expect(await git('show', 'main:tags.txt')).toBe('codex')
+    expect(state.tasks.map(({ id }) => id)).toEqual(['codex'])
+    expect(await branches()).toHaveLength(2)
+    expect(await worktrees()).toBe(1)
+    expect(only()).toMatchObject({
+      decision: { kind: 'pick', agent: 'codex', step: 'done', commit: await main() },
+      members: AGENTS.map((agent) => ({
+        taskId: agent === 'codex' ? 'codex' : null,
+        ended: { message: `${agent} is done` }
+      }))
+    })
+    await expect(pickComparison(d, id, 'claude')).rejects.toThrow(t('compare.decided'))
+    await expect(rejectComparison(d, id)).rejects.toThrow(t('compare.decided'))
+  })
+
+  it('deletes nothing when the merge is refused, and another result can be picked', async () => {
+    const id = await ready()
+    const loose = join(state.tasks[0].worktreePath, 'loose.txt')
+    await writeFile(loose, 'loose\n')
+    expect(await pickComparison(d, id, 'claude')).toEqual({
+      kind: 'refused',
+      reason: 'uncommitted',
+      files: ['loose.txt']
+    })
+    expect(only().decision).toBeNull()
+    expect(await main()).toBe(base)
+    expect(await worktrees()).toBe(3)
+    expect(await pickComparison(d, id, 'grok')).toEqual({ kind: 'merged' })
+    expect(state.tasks.map(({ id }) => id)).toEqual(['grok'])
+  })
+
+  it('says so when the agent committed nothing, or still works', async () => {
+    const id = await startComparison(d, input())
+    await expect(pickComparison(d, id, 'claude')).rejects.toThrow(
+      t('compare.notReady', { agent: t('vendor.claude') })
+    )
+    state.sessions[0].hasRunTurn = true
+    noteComparedTurn(d, ended('claude'))
+    await expect(pickComparison(d, id, 'claude')).rejects.toThrow(
+      t('compare.nothingToMerge', { agent: t('vendor.claude') })
+    )
+    expect(only().decision).toBeNull()
+    expect(await worktrees()).toBe(3)
+  })
+
+  it('stops the agents that still work before it deletes their worktrees', async () => {
+    const id = await startComparison(d, input())
+    await finish('claude')
+    state.sessions[1].status = 'running'
+    expect(await pickComparison(d, id, 'claude')).toEqual({ kind: 'merged' })
+    expect(state.sessions.map(({ id }) => id)).toEqual(['claude'])
+  })
+
+  it('keeps going past a worktree it cannot delete and finishes when asked again', async () => {
+    const id = await ready()
+    locked.add('claude')
+    await expect(pickComparison(d, id, 'codex')).rejects.toThrow(
+      t('compare.discardFailed', { agent: t('vendor.claude'), message: 'busy' })
+    )
+    expect(only().decision).toMatchObject({ step: 'discarding', commit: await main() })
+    expect(state.tasks.map(({ id }) => id)).toEqual(['claude', 'codex'])
+    await expect(removeComparison(d, id)).rejects.toThrow(t('compare.undecided'))
+    locked.clear()
+    await finishComparison(d, id)
+    expect(only().decision?.step).toBe('done')
+    expect(await worktrees()).toBe(1)
+    expect(await git('rev-list', '--count', '--merges', 'main')).toBe('1')
+    await removeComparison(d, id)
+    expect(state.comparisons).toEqual([])
+  })
+
+  it('can be undone, which puts the folder back and brings no deleted result back', async () => {
+    const id = await ready()
+    await pickComparison(d, id, 'codex')
+    await undoLocalMerge(d.localMerge, 'codex')
+    expect(await main()).toBe(base)
+    expect(existsSync(join(repo, 'tags.txt'))).toBe(false)
+    expect(only().decision).toMatchObject({ kind: 'pick', undone: true })
+    expect(await worktrees()).toBe(1)
+  })
+})
+
+it('rejecting deletes every result and merges none', async () => {
+  const id = await ready()
+  await Promise.all([rejectComparison(d, id), rejectComparison(d, id)])
+  expect(await main()).toBe(base)
+  expect(await branches()).toEqual(['main'])
+  expect(await worktrees()).toBe(0)
+  expect(state.tasks).toEqual([])
+  expect(only()).toMatchObject({ decision: { kind: 'reject', step: 'done' } })
+})
+
+describe('after a restart', () => {
+  it('finishes a pick whose merge git made before Moly saved it', async () => {
+    await ready()
+    const { branch } = state.tasks[1]
+    only().decision = { kind: 'pick', agent: 'codex', step: 'merging' }
+    await git('merge', '-q', '--no-ff', '-m', 'Merge', branch)
+    const merge = await main()
+    await recoverComparisons(d)
+    await recoverComparisons(d)
+    expect(await main()).toBe(merge)
+    expect(only().decision).toMatchObject({ step: 'done', commit: merge })
+    expect(state.tasks.map(({ id }) => id)).toEqual(['codex'])
+    await undoLocalMerge(d.localMerge, 'codex')
+    expect(await main()).toBe(base)
+  })
+
+  it('takes back a pick git never merged and keeps every result', async () => {
+    await ready()
+    only().decision = { kind: 'pick', agent: 'codex', step: 'merging' }
+    await recoverComparisons(d)
+    expect(only().decision).toBeNull()
+    expect(await worktrees()).toBe(3)
+  })
+
+  it('goes on deleting where a half-done deletion stopped', async () => {
+    await ready()
+    only().decision = { kind: 'reject', step: 'discarding' }
+    await git('worktree', 'remove', '--force', state.tasks[0].worktreePath)
+    await recoverComparisons(d)
+    expect(only().decision?.step).toBe('done')
+    expect(await branches()).toEqual(['main'])
+  })
+
+  it('marks an agent it had no time to start and sends a text that never went, once', async () => {
+    await startComparison(d, input())
+    const [claude, codex] = only().members
+    delete claude.sent
+    Object.assign(codex, { taskId: null, sessionId: null, branch: null })
+    sent.length = 0
+    await recoverComparisons(d)
+    await recoverComparisons(d)
+    expect(codex.notStarted).toBe(t('compare.cutOff'))
+    expect(sent).toEqual([['claude', 'Add tags to notes']])
+  })
+})
+
+it('keeps the last turn of each agent, not one that is retried, cut off or of another session', async () => {
+  await startComparison(d, input())
+  const kept = (): unknown => only().members[0].ended
+  noteComparedTurn(d, ended('claude', { retrying: true }))
+  noteComparedTurn(d, ended('claude', { shutdown: true }))
+  state.sessions.push(sessionOf('check', { taskId: 'claude', checker: checkerOf('claude') }))
+  noteComparedTurn(d, { ...ended('claude'), sessionId: 'check' })
+  expect(kept()).toBeUndefined()
+  noteComparedTurn(d, ended('claude', { started: false, error: new Error('No sign-in') }))
+  expect(kept()).toMatchObject({ outcome: 'failed', error: 'No sign-in' })
+})
+
+function checkerOf(chain: string): NonNullable<AppState['sessions'][number]['checker']> {
+  return { chain, item: 'item', step: 'review', reminders: 0 }
+}

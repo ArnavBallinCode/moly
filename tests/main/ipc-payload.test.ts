@@ -918,3 +918,51 @@ it('passes a well-formed schedule and refuses a malformed one by field', () => {
   for (const method of ['removeSchedule', 'resumeSchedule', 'runScheduleNow'] as const)
     expect(() => parsePayload(method, [''])).toThrow(refused(method, 'taskId'))
 })
+
+const COMPARED = {
+  projectId: 'p',
+  title: '',
+  text: 'Add tags',
+  skillFlowId: null,
+  agents: [
+    { agent: 'claude', accountId: 'a' },
+    { agent: 'codex', accountId: 'b' }
+  ]
+}
+
+it('passes a comparison of two or three agents through', () => {
+  const three = {
+    ...COMPARED,
+    skillFlowId: 'review',
+    agents: [...COMPARED.agents, { agent: 'grok', accountId: 'c' }]
+  }
+  expect(parsePayload('startComparison', [COMPARED])).toEqual([COMPARED])
+  expect(parsePayload('startComparison', [three])).toEqual([three])
+  expect(parsePayload('pickComparison', ['c', 'codex'])).toEqual(['c', 'codex'])
+})
+
+it.each([
+  [{ ...COMPARED, agents: COMPARED.agents.slice(1) }, 'input.agents'],
+  [{ ...COMPARED, agents: [...COMPARED.agents, ...COMPARED.agents] }, 'input.agents'],
+  [{ ...COMPARED, agents: [COMPARED.agents[0], COMPARED.agents[0]] }, 'input.agents'],
+  [
+    { ...COMPARED, agents: [COMPARED.agents[0], { agent: 'gpt', accountId: 'b' }] },
+    'input.agents.1.agent'
+  ],
+  [
+    { ...COMPARED, agents: [COMPARED.agents[0], { agent: 'codex', accountId: '' }] },
+    'input.agents.1.accountId'
+  ],
+  [{ ...COMPARED, text: ' ' }, 'input.text'],
+  [{ ...COMPARED, startAt: 'main' }, 'input.startAt']
+])('refuses a malformed comparison %#', (input, name) => {
+  expect(() => parsePayload('startComparison', [input])).toThrow(refused('startComparison', name))
+})
+
+it('refuses a decision on no comparison or an unknown agent', () => {
+  expect(() => parsePayload('pickComparison', ['c', 'gpt'])).toThrow(
+    refused('pickComparison', 'agent')
+  )
+  for (const method of ['rejectComparison', 'finishComparison', 'removeComparison'] as const)
+    expect(() => parsePayload(method, [''])).toThrow(refused(method, 'comparisonId'))
+})

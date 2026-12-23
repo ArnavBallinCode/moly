@@ -1,0 +1,145 @@
+import { byId } from '../../shared/by-id'
+import { held, memberOf, pickable } from '../../shared/comparison'
+import { messageOf } from '../../shared/errors'
+import { sessionWorking } from '../../shared/background'
+import { taskSessions } from '../../shared/sessions'
+import type { AgentKind, AppState, LocalMergeBar } from '../../shared/types'
+import { t } from '../../renderer/src/strings/t'
+import { mergePicked } from '../finish/local-merge'
+import { discardWorktreeAndBranch } from '../orchestrator/local-merge'
+import { comparisonIn, saveStep, type CompareDeps } from './deps'
+
+export function pickComparison(
+  d: CompareDeps,
+  id: string,
+  agent: AgentKind
+): Promise<LocalMergeBar> {
+  return d.queue.run(id, async () => {
+    const state = d.store.get()
+    const { decision, members } = comparisonIn(state, id)
+    // A second click finds the first one's merge made.
+    if (decision?.kind === 'pick' && decision.agent === agent) return { kind: 'merged' }
+    if (decision) throw new Error(t('compare.decided'))
+    const member = memberOf({ members }, agent)
+    const { taskId, sessionId } = member
+    if (!taskId || !sessionId || !pickable(state, member))
+      throw new Error(t('compare.notReady', { agent: t(`vendor.${agent}`) }))
+    await saveStep(d, id, (comparison) => {
+      comparison.decision = { kind: 'pick', agent, step: 'merging' }
+    })
+    try {
+      const bar = await mergePicked(d.localMerge, taskId, sessionId)
+      if (bar.kind === 'none')
+        throw new Error(t('compare.nothingToMerge', { agent: t(`vendor.${agent}`) }))
+      if (bar.kind !== 'merged') return bar
+    } finally {
+      await settlePick(d, id)
+    }
+    await discardRest(d, id)
+    return { kind: 'merged' }
+  })
+}
+
+// Goes by the merge saved on the picked task, so an error after git's merge does not lose it.
+export async function settlePick(d: CompareDeps, id: string): Promise<void> {
+  const state = d.store.get()
+  const { decision, members } = comparisonIn(state, id)
+  if (decision?.kind !== 'pick' || decision.step !== 'merging') return
+  const { agent } = decision
+  const { taskId } = memberOf({ members }, agent)
+  const commit = state.tasks.find(({ id }) => id === taskId)?.localMerge?.merge?.commit
+  // The author has just dealt with this result, so the Board does not report it as finished.
+  if (commit)
+    d.store.update((draft) => {
+      for (const session of draft.sessions) if (session.taskId === taskId) session.unread = false
+    })
+  await saveStep(d, id, (comparison) => {
+    comparison.decision = commit ? { kind: 'pick', agent, step: 'discarding', commit } : null
+  })
+}
+
+export function rejectComparison(d: CompareDeps, id: string): Promise<void> {
+  return d.queue.run(id, async () => {
+    const { decision } = comparisonIn(d.store.get(), id)
+    if (decision?.kind === 'pick') throw new Error(t('compare.decided'))
+    if (!decision)
+      await saveStep(d, id, (comparison) => {
+        comparison.decision = { kind: 'reject', step: 'discarding' }
+      })
+    await discardRest(d, id)
+  })
+}
+
+export function finishComparison(d: CompareDeps, id: string): Promise<void> {
+  return d.queue.run(id, () => discardRest(d, id))
+}
+
+export function removeComparison(d: CompareDeps, id: string): Promise<void> {
+  return d.queue.run(id, async () => {
+    if (comparisonIn(d.store.get(), id).decision?.step !== 'done')
+      throw new Error(t('compare.undecided'))
+    d.store.update((draft) => {
+      draft.comparisons = draft.comparisons.filter((comparison) => comparison.id !== id)
+    })
+  })
+}
+
+// Deletes every task the comparison still holds, which leaves a picked one. One that fails does not
+// keep the others, and trying again goes on with what is left.
+export async function discardRest(d: CompareDeps, id: string): Promise<void> {
+  const state = d.store.get()
+  const { decision, members } = comparisonIn(state, id)
+  if (decision?.step !== 'discarding') return
+  const failed: string[] = []
+  for (const { taskId, agent } of members) {
+    if (!taskId || !held(state, taskId)) continue
+    try {
+      await discardTask(d, taskId)
+    } catch (error) {
+      failed.push(
+        t('compare.discardFailed', { agent: t(`vendor.${agent}`), message: messageOf(error) })
+      )
+    }
+  }
+  if (failed.length > 0) throw new Error(failed.join('\n'))
+  await saveStep(d, id, (comparison) => {
+    if (comparison.decision) comparison.decision.step = 'done'
+  })
+}
+
+async function discardTask(d: CompareDeps, taskId: string): Promise<void> {
+  const state = d.store.get()
+  const task = byId(state.tasks, taskId, 'task')
+  const { repoPath } = byId(state.projects, task.projectId, 'project')
+  const env = await d.gitEnv(task.projectId)
+  for (const { id } of taskSessions(state.sessions, taskId)) {
+    // Stopping one session can end another, such as its checker.
+    if (!hasWork(d.store.get(), id)) continue
+    d.dropLimitWait(id)
+    await d.sessions.cancel(id)
+    // The step that ends the cancelled turn is over once this one runs, or gone with its session.
+    await d.sessions.transition(id, () => undefined).catch(() => undefined)
+    // A stopped session keeps its queued prompts, which would count as work.
+    d.store.update((draft) => {
+      draft.pendingPrompts = draft.pendingPrompts.filter(({ sessionId }) => sessionId !== id)
+    })
+  }
+  const lock = d.sessions.lockTask(taskId, 'compare.discarding', { removesSessions: true })
+  try {
+    await lock.removeSessions()
+    await discardWorktreeAndBranch(repoPath, task, env)
+    await lock.forget()
+  } finally {
+    lock.unlock()
+  }
+}
+
+function hasWork(state: AppState, id: string): boolean {
+  const session = state.sessions.find((session) => session.id === id)
+  if (!session || session.removing) return false
+  return (
+    sessionWorking(session) ||
+    session.pausedUntil !== null ||
+    state.pendingPrompts.some(({ sessionId }) => sessionId === id)
+  )
+}
