@@ -1932,6 +1932,8 @@ export interface MolyApi {
   rejectComparison(comparisonId: string): Promise<void>
   // Goes on with a deletion that failed partway.
   finishComparison(comparisonId: string): Promise<void>
+  // Reads what each result changes again and runs the tests still to run on them.
+  refreshComparison(comparisonId: string): Promise<void>
   // Takes a decided comparison off the lists.
   removeComparison(comparisonId: string): Promise<void>
   createSession(input: {

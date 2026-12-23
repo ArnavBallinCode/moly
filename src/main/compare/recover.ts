@@ -8,6 +8,7 @@ import { defaultBranchOf } from '../finish/merge-policy'
 import { branchTip, git } from '../git'
 import { discardRest, settlePick } from './decide'
 import { comparisonIn, type CompareDeps } from './deps'
+import { refreshComparison } from './results'
 import { sendTexts } from './start'
 
 // Once the sessions resumed at launch: goes on with whatever a quit or a crash cut short.
@@ -39,7 +40,10 @@ async function restart(d: CompareDeps, id: string): Promise<void> {
       if (member.branch === null) member.notStarted ??= t('compare.cutOff')
     dropBrokenComparisons(draft)
   })
-  if (state.comparisons.some((comparison) => comparison.id === id)) await sendTexts(d, id)
+  if (!state.comparisons.some((comparison) => comparison.id === id)) return
+  await sendTexts(d, id)
+  // Waits for this step to end, as it runs in the same queue.
+  void refreshComparison(d, id)
 }
 
 // A merge git made but Moly had no time to save: the one that took in the picked branch's tip.

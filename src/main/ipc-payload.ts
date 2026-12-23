@@ -1329,6 +1329,7 @@ const PAYLOADS: { [M in MolyMethod]: Params<Parameters<MolyApi[M]>> } = {
   ],
   rejectComparison: [['comparisonId', id]],
   finishComparison: [['comparisonId', id]],
+  refreshComparison: [['comparisonId', id]],
   removeComparison: [['comparisonId', id]],
   adoptTask: [['input', adoptTask]],
   getTaskBase: [['projectId', id]],

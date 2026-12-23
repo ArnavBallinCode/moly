@@ -129,6 +129,7 @@ import {
   removeComparison
 } from './compare/decide'
 import type { CompareDeps } from './compare/deps'
+import { refreshComparison } from './compare/results'
 import { startComparison } from './compare/start'
 import { readFullRunSteps } from './orchestrator/full-run'
 import { readSetupCommand } from './orchestrator/project-setup'
@@ -828,6 +829,7 @@ function molyHandlers({
     pickComparison: (comparisonId, agent) => pickComparison(compare, comparisonId, agent),
     rejectComparison: (comparisonId) => rejectComparison(compare, comparisonId),
     finishComparison: (comparisonId) => finishComparison(compare, comparisonId),
+    refreshComparison: (comparisonId) => refreshComparison(compare, comparisonId),
     removeComparison: (comparisonId) => removeComparison(compare, comparisonId),
     adoptTask: (input) => manager.adoptTask(input, startOptions(store.get(), limits, input)),
     getTaskBase: (projectId) => manager.getTaskBase(projectId),

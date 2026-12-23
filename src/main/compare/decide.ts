@@ -8,6 +8,7 @@ import { t } from '../../renderer/src/strings/t'
 import { mergePicked } from '../finish/local-merge'
 import { discardWorktreeAndBranch } from '../orchestrator/local-merge'
 import { comparisonIn, saveStep, type CompareDeps } from './deps'
+import { keepResults } from './results'
 
 export function pickComparison(
   d: CompareDeps,
@@ -24,6 +25,8 @@ export function pickComparison(
     const { taskId, sessionId } = member
     if (!taskId || !sessionId || !pickable(state, member))
       throw new Error(t('compare.notReady', { agent: t(`vendor.${agent}`) }))
+    await d.tests.stop(id)
+    await keepResults(d, id)
     await saveStep(d, id, (comparison) => {
       comparison.decision = { kind: 'pick', agent, step: 'merging' }
     })
@@ -34,6 +37,7 @@ export function pickComparison(
       if (bar.kind !== 'merged') return bar
     } finally {
       await settlePick(d, id)
+      void d.tests.run(id)
     }
     await discardRest(d, id)
     return { kind: 'merged' }
@@ -62,10 +66,13 @@ export function rejectComparison(d: CompareDeps, id: string): Promise<void> {
   return d.queue.run(id, async () => {
     const { decision } = comparisonIn(d.store.get(), id)
     if (decision?.kind === 'pick') throw new Error(t('compare.decided'))
-    if (!decision)
+    if (!decision) {
+      await d.tests.stop(id)
+      await keepResults(d, id)
       await saveStep(d, id, (comparison) => {
         comparison.decision = { kind: 'reject', step: 'discarding' }
       })
+    }
     await discardRest(d, id)
   })
 }

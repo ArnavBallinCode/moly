@@ -5,6 +5,7 @@ import type { SessionManager } from '../agents/session-manager'
 import type { LocalMergeDeps } from '../finish/local-merge'
 import type { KeyedQueue } from '../keyed-queue'
 import type { StateStore } from '../store'
+import type { CompareTests } from './tests'
 
 export interface CompareDeps {
   store: Pick<StateStore, 'get' | 'update' | 'flush'>
@@ -17,6 +18,7 @@ export interface CompareDeps {
   dropLimitWait: (sessionId: string) => void
   gitEnv: (projectId: string) => Promise<NodeJS.ProcessEnv>
   report: (message: string) => void
+  tests: Pick<CompareTests, 'run' | 'stop'>
   // By comparison: starting, deciding and recovering wait for one another.
   queue: KeyedQueue
 }

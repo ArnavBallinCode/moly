@@ -180,6 +180,7 @@ const api: MolyApi = {
   pickComparison: invoke('pickComparison'),
   rejectComparison: invoke('rejectComparison'),
   finishComparison: invoke('finishComparison'),
+  refreshComparison: invoke('refreshComparison'),
   removeComparison: invoke('removeComparison'),
   adoptTask: invoke('adoptTask'),
   getTaskBase: invoke('getTaskBase'),

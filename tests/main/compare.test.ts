@@ -11,8 +11,10 @@ import {
 } from '../../src/main/compare/decide'
 import type { CompareDeps } from '../../src/main/compare/deps'
 import { recoverComparisons } from '../../src/main/compare/recover'
+import { refreshComparison } from '../../src/main/compare/results'
 import { startComparison } from '../../src/main/compare/start'
-import { noteComparedTurn } from '../../src/main/compare/turns'
+import { CompareTests, type CompareTestsDeps } from '../../src/main/compare/tests'
+import { comparedTurnEnded } from '../../src/main/compare/turns'
 import { pullIdleBranches } from '../../src/main/finish/idle-pull'
 import {
   handToOrchestrator,
@@ -51,6 +53,7 @@ const refuseStart = new Set<AgentKind>()
 const locked = new Set<string>()
 const report = vi.fn<(message: string) => void>()
 const flush = vi.fn(async () => undefined)
+const runTests = vi.fn<CompareTestsDeps['runTests']>()
 const handOver = vi.fn<LocalMergeDeps['handOver']>(async () => null)
 
 const git = (...args: string[]): Promise<string> => runGit(env, repo, ...args)
@@ -123,7 +126,7 @@ async function finish(agent: AgentKind, file = 'tags.txt', text = `${agent}\n`):
     hasRunTurn: true,
     status: 'idle'
   })
-  noteComparedTurn(d, ended(agent))
+  await comparedTurnEnded(d, ended(agent))
 }
 
 const input = (patch: Partial<ComparisonInput> = {}): ComparisonInput => ({
@@ -188,6 +191,8 @@ beforeEach(async () => {
     transcriptSnapshot: () => [],
     notice: vi.fn()
   }
+  runTests.mockResolvedValue({ passed: true, code: 0, output: '' })
+  const common = { store, gitEnv: async () => env, report }
   d = {
     store,
     sessions,
@@ -200,6 +205,17 @@ beforeEach(async () => {
       report,
       queue: new KeyedQueue()
     },
+    tests: new CompareTests({
+      ...common,
+      runTests,
+      testEnv: async () => env,
+      commandShell: async () => ({ platform: 'mac', bash: null }),
+      heavyWork: {
+        enter: async () => ({ admitted: true, release: () => undefined }),
+        whenRoom: () => () => undefined,
+        share: () => 2
+      }
+    }),
     startOptions: ({ accountId, skillFlowId }) => ({ accountId, skillFlowId }),
     dropLimitWait: vi.fn(),
     gitEnv: async () => env,
@@ -331,7 +347,7 @@ describe('picking a result', () => {
       t('compare.notReady', { agent: t('vendor.claude') })
     )
     state.sessions[0].hasRunTurn = true
-    noteComparedTurn(d, ended('claude'))
+    await comparedTurnEnded(d, ended('claude'))
     await expect(pickComparison(d, id, 'claude')).rejects.toThrow(
       t('compare.nothingToMerge', { agent: t('vendor.claude') })
     )
@@ -435,13 +451,145 @@ describe('after a restart', () => {
 it('keeps the last turn of each agent, not one that is retried, cut off or of another session', async () => {
   await startComparison(d, input())
   const kept = (): unknown => only().members[0].ended
-  noteComparedTurn(d, ended('claude', { retrying: true }))
-  noteComparedTurn(d, ended('claude', { shutdown: true }))
+  await comparedTurnEnded(d, ended('claude', { retrying: true }))
+  await comparedTurnEnded(d, ended('claude', { shutdown: true }))
   state.sessions.push(sessionOf('check', { taskId: 'claude', checker: checkerOf('claude') }))
-  noteComparedTurn(d, { ...ended('claude'), sessionId: 'check' })
+  await comparedTurnEnded(d, { ...ended('claude'), sessionId: 'check' })
   expect(kept()).toBeUndefined()
-  noteComparedTurn(d, ended('claude', { started: false, error: new Error('No sign-in') }))
+  await comparedTurnEnded(d, ended('claude', { started: false, error: new Error('No sign-in') }))
   expect(kept()).toMatchObject({ outcome: 'failed', error: 'No sign-in' })
+})
+
+describe('what each result changes', () => {
+  const line = (added: number, removed: number, path: string): string =>
+    `${added}\t${removed}\t${path}`
+
+  it('is counted by git against the shared commit, whatever main does meanwhile', async () => {
+    await startComparison(d, input())
+    await finish('claude', 'README.md', 'one\ntwo\n')
+    await finish('claude', 'with space.txt', 'a\nb\nc\n')
+    await writeFile(join(repo, 'README.md'), 'moved on\n')
+    await git('commit', '-qam', 'Main moves')
+    await writeFile(join(state.tasks[0].worktreePath, 'loose.txt'), 'x\n')
+    await comparedTurnEnded(d, ended('claude'))
+
+    const { changes } = only().members[0]
+    expect(
+      changes?.files.map(({ path, added, removed }) => line(added ?? 0, removed ?? 0, path))
+    ).toEqual((await git('diff', '--numstat', base, state.tasks[0].branch)).split('\n'))
+    expect(changes).toMatchObject({
+      commit: await git('rev-parse', state.tasks[0].branch),
+      total: { files: 2, added: 5, removed: 1 },
+      uncommitted: 1
+    })
+  })
+
+  it('stays in the record with the review once the result is discarded', async () => {
+    const id = await ready()
+    state.sessions[0].work = {
+      chain: 'claude',
+      unchecked: [],
+      items: [
+        {
+          id: 'W1',
+          title: 'Tags',
+          state: 'done',
+          steps: [{ skill: 'review', status: 'passed', findings: 2 }],
+          fixes: 'passed',
+          counts: { found: 2, outside: 0, applied: 1, rejected: 1 },
+          nudges: 0
+        }
+      ]
+    }
+    await rejectComparison(d, id)
+    expect(only().members[0]).toMatchObject({
+      taskId: null,
+      review: { steps: [{ skill: 'review', status: 'passed' }], stuck: false, fixed: 1, left: 1 },
+      changes: { total: { files: 1, added: 1, removed: 0 } }
+    })
+    expect(only().members[1].review).toBeUndefined()
+  })
+})
+
+describe("the project's own tests", () => {
+  const testsOf = (): unknown[] => only().members.map(({ tests }) => tests)
+  const useScript = async (): Promise<void> => {
+    await writeFile(join(repo, 'package.json'), '{"scripts":{"test":"vitest run"}}')
+    await git('add', '.')
+    await git('commit', '-qm', 'Tests')
+  }
+
+  it('run on one result at a time once every agent is at rest, and say what they counted', async () => {
+    await useScript()
+    let running = 0
+    runTests.mockImplementation(async (_, { cwd, onLine }) => {
+      expect(++running).toBe(1)
+      const failed = cwd === state.tasks[1].worktreePath
+      onLine?.(' RUN  v5.0.0 /repo')
+      onLine?.(failed ? '      Tests  1 failed | 6 passed (7)' : '      Tests  7 passed (7)')
+      await flush()
+      running--
+      return { passed: !failed, code: failed ? 1 : 0, output: '' }
+    })
+    await startComparison(d, input())
+    await finish('claude')
+    await finish('codex')
+    expect(runTests).not.toHaveBeenCalled()
+    await finish('grok')
+    await vi.waitFor(() => expect(testsOf().every(Boolean)).toBe(true))
+    expect(testsOf()).toMatchObject([
+      { result: 'passed', passed: 7, failed: 0 },
+      { result: 'failed', passed: 6, failed: 1 },
+      { result: 'passed' }
+    ])
+    expect(runTests).toHaveBeenCalledTimes(3)
+    await refreshComparison(d, only().id)
+    expect(runTests).toHaveBeenCalledTimes(3)
+  })
+
+  it('are never taken as passed when they did not run', async () => {
+    await ready()
+    await vi.waitFor(() => expect(testsOf().every(Boolean)).toBe(true))
+    expect(testsOf()).toMatchObject(AGENTS.map(() => ({ result: 'none', why: 'noCommand' })))
+    expect(runTests).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [{ passed: false, code: null, output: '' }, 'timedOut'],
+    [{ passed: false, code: 127, output: 'sh: vitest: command not found' }, 'dependencies']
+  ])('say why a run that proves nothing did not count: %j', async (run, why) => {
+    await useScript()
+    runTests.mockResolvedValue(run)
+    await ready()
+    await vi.waitFor(() => expect(testsOf().every(Boolean)).toBe(true))
+    expect(testsOf()[0]).toMatchObject({ result: 'none', why })
+  })
+
+  it('install nothing in a worktree without its packages', async () => {
+    await useScript()
+    await writeFile(join(repo, 'package-lock.json'), '{}')
+    await git('add', '.')
+    await git('commit', '-qm', 'Lock')
+    await ready()
+    await vi.waitFor(() => expect(testsOf().every(Boolean)).toBe(true))
+    expect(testsOf()[0]).toMatchObject({ result: 'none', why: 'dependencies' })
+    expect(runTests).not.toHaveBeenCalled()
+  })
+
+  it('stop when a result is picked', async () => {
+    await useScript()
+    runTests.mockImplementation(
+      (_, { signal }) =>
+        new Promise((_, reject) => {
+          signal.addEventListener('abort', () => reject(signal.reason))
+        })
+    )
+    const id = await ready()
+    await vi.waitFor(() => expect(runTests).toHaveBeenCalled())
+    expect(await pickComparison(d, id, 'claude')).toEqual({ kind: 'merged' })
+    expect(testsOf()).toEqual([undefined, undefined, undefined])
+    expect(report).not.toHaveBeenCalled()
+  })
 })
 
 function checkerOf(chain: string): NonNullable<AppState['sessions'][number]['checker']> {

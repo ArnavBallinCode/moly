@@ -247,6 +247,7 @@ import { checkUpdateSignature } from './self-update/update-signature'
 import { keptLessons } from '../shared/orchestrator/summaries'
 import { OrchestratorWork } from './orchestrator/work'
 import { OrchestratorTools } from './orchestrator/tools'
+import type { CommandShell } from './orchestrator/command-shell'
 import { runProjectTests } from './orchestrator/project-tests'
 import { runFullRun } from './orchestrator/full-run'
 import { linearSource } from './orchestrator/linear-source'
@@ -277,7 +278,8 @@ import { TaskSources } from './preview/task-sources'
 import { byId } from '../shared/by-id'
 import type { CompareDeps } from './compare/deps'
 import { recoverComparisons } from './compare/recover'
-import { noteComparedTurn } from './compare/turns'
+import { CompareTests } from './compare/tests'
+import { comparedTurnEnded } from './compare/turns'
 import { builtInSpaceRename } from './spaces'
 import { LoopbackServer } from './comms/loopback-server'
 import { Messenger, registerMessagingTools } from './comms/messenger'
@@ -1073,6 +1075,15 @@ async function start(): Promise<void> {
   })
   const stopSwitchController = manager.onTurnEnd((event) => switchController.onTurnEnd(event))
   const stopSpawnedNotifications = manager.onTurnEnd((event) => notifier.onTurnEnd(event))
+  // CI keeps test runners from staying on to watch for changes.
+  const testEnv = async (): Promise<NodeJS.ProcessEnv> => ({
+    ...cleanAmbientEnv(await resolveShellEnv()),
+    CI: '1'
+  })
+  const commandShell = async (): Promise<CommandShell> => ({
+    platform,
+    bash: await windowsGitBash()
+  })
   const orchestratorWork = new OrchestratorWork({
     orchestrators,
     state: () => store.get(),
@@ -1080,12 +1091,8 @@ async function start(): Promise<void> {
     limits,
     startOptions: (projectId, agent) => startOptions(store.get(), limits, { projectId, agent }),
     gitEnv,
-    // CI keeps test runners from staying on to watch for changes.
-    testEnv: async () => ({ ...cleanAmbientEnv(await resolveShellEnv()), CI: '1' }),
-    commandShell: async () => ({
-      platform,
-      bash: await windowsGitBash()
-    }),
+    testEnv,
+    commandShell,
     runTests: runProjectTests,
     runFullRun,
     report: reportOnce,
@@ -1186,6 +1193,15 @@ async function start(): Promise<void> {
   const stopLocalMergeTurns = manager.onTurnEnd((event) => {
     void localMergeAtTurnEnd(localMerge, event)
   })
+  const compareTests = new CompareTests({
+    store,
+    gitEnv,
+    report: reportOnce,
+    runTests: runProjectTests,
+    testEnv,
+    commandShell,
+    heavyWork
+  })
   const compare: CompareDeps = {
     store,
     sessions: manager,
@@ -1194,9 +1210,12 @@ async function start(): Promise<void> {
     dropLimitWait: (sessionId) => limitPause.drop(sessionId),
     gitEnv,
     report: reportOnce,
+    tests: compareTests,
     queue: new KeyedQueue()
   }
-  const stopComparedTurns = manager.onTurnEnd((event) => noteComparedTurn(compare, event))
+  const stopComparedTurns = manager.onTurnEnd((event) => {
+    void comparedTurnEnded(compare, event)
+  })
   const stopIdlePull = startIdlePull(localMerge, (message) =>
     console.error('Pulling the folder branch into an idle task failed', message)
   )
@@ -1911,7 +1930,10 @@ async function start(): Promise<void> {
       step('limits', () => limits.stop()),
       step('orchestrator-work', () => orchestratorWork.dispose()),
       step('local-merge', () => localMerge.queue.drain()),
-      step('compare', () => compare.queue.drain()),
+      step('compare', async () => {
+        await compareTests.dispose()
+        await compare.queue.drain()
+      }),
       step('sessions', () => manager.shutdown()),
       step('sign-in', () => accounts.cancelActiveLogin()),
       step('account-checks', () => accounts.stopHealthChecks()),
