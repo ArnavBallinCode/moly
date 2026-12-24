@@ -6,11 +6,14 @@ import { StatusGlyph } from './StatusGlyph'
 export function CompareChecks({
   preset,
   rows,
-  notes
+  notes,
+  onRunTests
 }: {
   preset: string | null
   rows: CheckRow[]
   notes: string[]
+  // Null when a new run would find nothing new.
+  onRunTests: (() => void) | null
 }): React.JSX.Element {
   return (
     <ComparePart title={t('compare.result.checks')} note={preset}>
@@ -30,6 +33,11 @@ export function CompareChecks({
           {note}
         </p>
       ))}
+      {onRunTests && (
+        <button type="button" className="btn mt-2" onClick={onRunTests}>
+          {t('compare.result.runTests')}
+        </button>
+      )}
     </ComparePart>
   )
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { comparisonPhase, type Comparison } from '../../../shared/comparison'
 import { suggestionOf } from '../../../shared/comparison-results'
@@ -31,11 +31,12 @@ export function ComparePage({
   const Confirm = comparison.remote ? KeepDialog : PickDialog
   const suggestion = suggestionOf(state, comparison)
   const close = (): void => setAsked(null)
-  useEffect(() => {
+  const refresh = useCallback((): void => {
     window.moly
       .refreshComparison(id)
       .catch((error: unknown) => console.error('Reading the compared results failed', error))
   }, [id])
+  useEffect(refresh, [refresh])
   const pick = async (agent: AgentKind): Promise<void> => {
     setRefusal(null)
     const result = await window.moly.pickComparison(id, agent)
@@ -88,6 +89,7 @@ export function ComparePage({
               busy={busy || phase === 'deciding'}
               onUse={() => setAsked({ kind: 'pick', agent: member.agent })}
               onUndo={(taskId) => setAsked({ kind: 'undo', agent: member.agent, taskId })}
+              onRunTests={refresh}
             />
           ))}
         </div>

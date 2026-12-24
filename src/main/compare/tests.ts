@@ -5,7 +5,7 @@ import {
   type MemberChanges,
   type TestOutcome
 } from '../../shared/comparison'
-import { currentTests, testable } from '../../shared/comparison-results'
+import { testable, testsSettled } from '../../shared/comparison-results'
 import { messageOf } from '../../shared/errors'
 import {
   testOutputReader,
@@ -30,6 +30,12 @@ export interface CompareTestsDeps extends Pick<CompareDeps, 'store' | 'gitEnv' |
   heavyWork: Pick<HeavyWork, 'enter' | 'whenRoom' | 'share'>
 }
 
+interface Run {
+  abort: AbortController
+  // Asked for once more while it was going, as when a branch moved on or packages were installed.
+  again: boolean
+}
+
 interface Place {
   cwd: string
   repoPath: string
@@ -40,32 +46,42 @@ interface Place {
 // The project's own tests on each compared result, once every agent is at rest: one result at a
 // time in the whole app, each when the machine has room.
 export class CompareTests {
-  private readonly runs = new Map<string, AbortController>()
+  private readonly runs = new Map<string, Run>()
   private readonly queue = new KeyedQueue()
   private active: { id: string; ended: Promise<void> } | null = null
 
   constructor(private readonly d: CompareTestsDeps) {}
 
   async run(id: string): Promise<void> {
-    if (this.runs.has(id)) return
-    const run = new AbortController()
+    const going = this.runs.get(id)
+    if (going) {
+      going.again = true
+      return
+    }
+    const run: Run = { abort: new AbortController(), again: false }
+    const { signal } = run.abort
     this.runs.set(id, run)
     try {
       await this.queue.run('tests', async () => {
-        const tested = this.testAll(id, run.signal)
+        const tested = this.testAll(id, signal)
         this.active = { id, ended: tested.catch(() => undefined) }
         await tested
       })
     } catch (error) {
-      if (!run.signal.aborted) this.d.report(messageOf(error))
+      if (!signal.aborted) this.d.report(messageOf(error))
     } finally {
       this.runs.delete(id)
     }
+    if (run.again) await this.run(id)
   }
 
   // Before the worktrees change or go.
   async stop(id: string): Promise<void> {
-    this.runs.get(id)?.abort()
+    const run = this.runs.get(id)
+    if (run) {
+      run.again = false
+      run.abort.abort()
+    }
     if (this.active?.id === id) await this.active.ended
   }
 
@@ -79,12 +95,20 @@ export class CompareTests {
       const member = signal.aborted ? undefined : this.next(id, seen)
       if (!member?.taskId || !member.changes) return
       const { agent, taskId, changes } = member
-      seen.add(taskId)
       const place = await this.placeOf(id, taskId)
+      const isAt = async (commit: string): Promise<boolean> => {
+        const now = await readChanges(place.cwd, place.baseCommit, place.env)
+        if (signal.aborted) return false
+        change(this.d, id, agent, (draft) => {
+          draft.changes = now
+        })
+        return now.commit === commit && now.uncommitted === 0
+      }
+      // A result counts only for a commit the worktree held, with nothing on top, before and after.
+      if (!(await isAt(changes.commit))) continue
+      seen.add(`${changes.commit}${taskId}`)
       const outcome = await this.test(place, changes, signal)
-      const now = await readChanges(place.cwd, place.baseCommit, place.env)
-      // Work that went on meanwhile is tested once its own turn ends.
-      if (!signal.aborted && now.commit === changes.commit)
+      if (await isAt(changes.commit))
         change(this.d, id, agent, (draft) => {
           draft.tests = { commit: changes.commit, ...outcome }
         })
@@ -96,7 +120,10 @@ export class CompareTests {
     const comparison = state.comparisons.find((comparison) => comparison.id === id)
     if (!comparison || comparisonPhase(state, comparison) !== 'ready') return undefined
     return comparison.members.find(
-      (member) => testable(state, member) && !currentTests(member) && !seen.has(member.taskId ?? '')
+      (member) =>
+        testable(state, member) &&
+        !testsSettled(member) &&
+        !seen.has(`${member.changes?.commit}${member.taskId}`)
     )
   }
 
@@ -195,8 +222,10 @@ async function testCommands(
   return tests.kind === 'all' ? tests.commands : []
 }
 
-// Installs nothing: the worktree has its packages, or may share the project folder's.
+// Installs nothing: the worktree has its own packages, or a link to the project folder's while they
+// suit it. The link is made anew, since one that stands may lead to packages that no longer do.
 async function dependenciesReady({ cwd, repoPath, env }: Place): Promise<boolean> {
-  const { folderPresent, linkMain } = await readWorktreeDependencies(cwd, repoPath, null)
-  return folderPresent || (linkMain && (await linkMainModules(repoPath, cwd, env)))
+  const { folderPresent, linkMain, staleLink } = await readWorktreeDependencies(cwd, repoPath, null)
+  if (linkMain) return linkMainModules(repoPath, cwd, env)
+  return folderPresent && !staleLink
 }

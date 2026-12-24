@@ -1,6 +1,10 @@
+import { existsSync } from 'node:fs'
+import { mkdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { plural, t } from '../src/renderer/src/strings/t'
 import { fixtureGitEnv, runGit } from '../tests/fixtures/git'
+import { running } from '../tests/fixtures/running'
 import {
   addAccounts,
   bannerOf,
@@ -101,6 +105,60 @@ test('each result shows its own words, the files git counts and the tests that r
     await expect(columnOf(current.page, 'claude')).toContainText(plural('compare.result.files', 2))
   } finally {
     await close(current)
+  }
+})
+
+test('tests that found no packages run again from the page once the packages are there', async () => {
+  const launched = await launchWithAgents(['claude', 'codex'])
+  try {
+    const { page, repo } = launched
+    await commitInFolder(launched, '.gitignore', 'node_modules\n')
+    await commitInFolder(launched, 'package-lock.json', '{}')
+    await commitInFolder(launched, 'package.json', '{"scripts":{"test":"node -e 0"}}')
+    await compare(page, 'COMMIT tags.txt', ['claude', 'codex'])
+    await expectReady(page)
+    await openResults(page)
+    const claude = columnOf(page, 'claude')
+    await expect(claude).toContainText(t('compare.result.noTests.dependencies'), TURN)
+    await mkdir(join(repo, 'node_modules'))
+    await claude.getByRole('button', { name: t('compare.result.runTests') }).click()
+    await expect(claude).toContainText(t('compare.result.testsAllPassed'), TURN)
+    await expect(claude.getByRole('button', { name: t('compare.result.runTests') })).toHaveCount(0)
+  } finally {
+    await close(launched)
+  }
+})
+
+test('a pick stops tests that hang, and whatever they started', async () => {
+  const launched = await launchWithAgents(['claude', 'codex'])
+  try {
+    const { page, dir } = launched
+    const pids = join(dir, 'pids')
+    await commitInFolder(
+      launched,
+      'check.mjs',
+      `
+import { spawn } from 'node:child_process'
+import { writeFileSync } from 'node:fs'
+const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })
+writeFileSync(${JSON.stringify(pids)}, process.pid + ' ' + child.pid)
+setInterval(() => {}, 1000)
+`
+    )
+    await commitInFolder(launched, 'package.json', '{"scripts":{"test":"node check.mjs"}}')
+    await compare(page, 'COMMIT tags.txt', ['claude', 'codex'])
+    await expectReady(page)
+    await openResults(page)
+    await expect.poll(() => existsSync(pids), TURN).toBe(true)
+    const started = (await readFile(pids, 'utf8')).split(' ').map(Number)
+    expect(started.map(running)).toEqual([true, true])
+    await pickResult(page, 'codex')
+    await expect(
+      bannerOf(page, t('compare.banner.merged', { agent: t('vendor.codex') }))
+    ).toBeVisible(TURN)
+    await expect.poll(() => started.map(running), TURN).toEqual([false, false])
+  } finally {
+    await close(launched)
   }
 })
 

@@ -1554,6 +1554,7 @@ export const en = {
       testsAllPassed: 'Passed',
       testsBroken: 'Failed',
       testsNext: 'Not run yet',
+      runTests: 'Run the tests again',
       noTests: {
         uncommitted: 'No tests ran: the work is not all in commits.',
         noCommand: 'No tests ran: the project has no test command.',

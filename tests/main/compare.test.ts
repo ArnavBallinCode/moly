@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -385,6 +385,28 @@ describe('picking a result', () => {
     expect(state.comparisons).toEqual([])
   })
 
+  it('never says merged for a pick that was cut short before git merged it', async () => {
+    const id = await ready()
+    flush.mockRejectedValueOnce(new Error('disk full'))
+    await expect(pickComparison(d, id, 'codex')).rejects.toThrow('disk full')
+    expect(only().decision).toMatchObject({ kind: 'pick', step: 'merging' })
+    expect(await main()).toBe(base)
+    expect(await pickComparison(d, id, 'codex')).toEqual({ kind: 'merged' })
+    expect(await git('show', 'main:tags.txt')).toBe('codex')
+    expect(only().decision).toMatchObject({ step: 'done', commit: await main() })
+    expect(await worktrees()).toBe(1)
+  })
+
+  it('finds the merge git made for a pick that was cut short, and makes no second one', async () => {
+    const id = await ready()
+    only().decision = { kind: 'pick', agent: 'codex', step: 'merging' }
+    await git('merge', '-q', '--no-ff', '-m', 'Merge', state.tasks[1].branch)
+    const merge = await main()
+    expect(await pickComparison(d, id, 'codex')).toEqual({ kind: 'merged' })
+    expect(await main()).toBe(merge)
+    expect(only().decision).toMatchObject({ step: 'done', commit: merge })
+  })
+
   it('can be undone, which puts the folder back and brings no deleted result back', async () => {
     const id = await ready()
     await pickComparison(d, id, 'codex')
@@ -625,6 +647,25 @@ describe("the project's own tests", () => {
     await git('add', '.')
     await git('commit', '-qm', 'Tests')
   }
+  // Every run asked for so far has ended.
+  const settled = async (): Promise<void> => {
+    await Promise.all(vi.mocked(d.tests.run).mock.results.map(({ value }) => value))
+  }
+  // Makes the edit in the agent's worktree during the first run of its tests.
+  const editDuringRun = (agent: AgentKind, edit: (cwd: string) => Promise<void>): void => {
+    let edited = false
+    runTests.mockImplementation(async (_, { cwd }) => {
+      if (!edited && cwd === state.tasks.find(({ id }) => id === agent)?.worktreePath) {
+        edited = true
+        await edit(cwd)
+      }
+      return { passed: true, code: 0, output: '' }
+    })
+  }
+
+  beforeEach(() => {
+    vi.spyOn(d.tests, 'run')
+  })
 
   it('run on one result at a time once every agent is at rest, and say what they counted', async () => {
     await useScript()
@@ -679,6 +720,74 @@ describe("the project's own tests", () => {
     await git('commit', '-qm', 'Lock')
     await ready()
     await vi.waitFor(() => expect(testsOf().every(Boolean)).toBe(true))
+    expect(testsOf()[0]).toMatchObject({ result: 'none', why: 'dependencies' })
+    expect(runTests).not.toHaveBeenCalled()
+  })
+
+  it('run again once the missing packages are there, and not when they already ran', async () => {
+    await useScript()
+    runTests.mockResolvedValue({ passed: false, code: 127, output: '' })
+    const id = await ready()
+    await vi.waitFor(() => expect(testsOf().every(Boolean)).toBe(true))
+    expect(testsOf()[0]).toMatchObject({ result: 'none', why: 'dependencies' })
+    runTests.mockClear()
+    runTests.mockResolvedValue({ passed: true, code: 0, output: '' })
+    await refreshComparison(d, id)
+    await settled()
+    expect(testsOf()).toMatchObject(AGENTS.map(() => ({ result: 'passed' })))
+    await refreshComparison(d, id)
+    await settled()
+    expect(runTests).toHaveBeenCalledTimes(3)
+  })
+
+  it('run on a commit made while they were running, never on the older one alone', async () => {
+    await useScript()
+    editDuringRun('claude', async (cwd) => {
+      await writeFile(join(cwd, 'later.txt'), 'later')
+      await runGit(env, cwd, 'add', '.')
+      await runGit(env, cwd, 'commit', '-qm', 'Later')
+      await refreshComparison(d, only().id)
+    })
+    await ready()
+    await settled()
+    const { worktreePath } = state.tasks[0]
+    expect(testsOf()[0]).toEqual({
+      result: 'passed',
+      commit: await runGit(env, worktreePath, 'rev-parse', 'HEAD')
+    })
+    expect(runTests.mock.calls.filter(([, { cwd }]) => cwd === worktreePath)).toHaveLength(2)
+  })
+
+  it('count for nothing when files changed while they were running', async () => {
+    await useScript()
+    editDuringRun('claude', (cwd) => writeFile(join(cwd, 'tags.txt'), 'edited'))
+    const id = await ready()
+    await settled()
+    expect(testsOf()[0]).toBeUndefined()
+    expect(only().members[0].changes?.uncommitted).toBe(1)
+    expect(testsOf()[1]).toMatchObject({ result: 'passed' })
+    await runGit(env, state.tasks[0].worktreePath, 'commit', '-qam', 'Edited')
+    await refreshComparison(d, id)
+    await settled()
+    expect(testsOf()[0]).toMatchObject({ result: 'passed' })
+  })
+
+  it('never use a link to packages that no longer suit the worktree', async () => {
+    await useScript()
+    await writeFile(join(repo, 'package-lock.json'), '{}')
+    await writeFile(join(repo, '.gitignore'), 'node_modules\n')
+    await git('add', '.')
+    await git('commit', '-qm', 'Lock')
+    await mkdir(join(repo, 'node_modules'))
+    const id = await ready()
+    await settled()
+    expect(testsOf()).toMatchObject(AGENTS.map(() => ({ result: 'passed' })))
+    runTests.mockClear()
+    const { worktreePath } = state.tasks[0]
+    await writeFile(join(worktreePath, 'package-lock.json'), '{"changed":true}')
+    await runGit(env, worktreePath, 'commit', '-qam', 'Another lockfile')
+    await refreshComparison(d, id)
+    await settled()
     expect(testsOf()[0]).toMatchObject({ result: 'none', why: 'dependencies' })
     expect(runTests).not.toHaveBeenCalled()
   })

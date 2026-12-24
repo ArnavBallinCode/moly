@@ -6,6 +6,7 @@ import {
   memberReview,
   memberTally,
   testable,
+  testsSettled,
   verdictOf
 } from '../../../shared/comparison-results'
 import type { AppState } from '../../../shared/types'
@@ -32,7 +33,8 @@ export function CompareColumn({
   suggested,
   busy,
   onUse,
-  onUndo
+  onUndo,
+  onRunTests
 }: {
   state: AppState
   comparison: Comparison
@@ -41,6 +43,7 @@ export function CompareColumn({
   busy: boolean
   onUse: () => void
   onUndo: (taskId: string) => void
+  onRunTests: () => void
 }): React.JSX.Element {
   const requests = useMoly((store) => store.requests)
   const quickReplies = useMoly((store) => store.quickReplies)
@@ -63,9 +66,10 @@ export function CompareColumn({
   const preset = session?.skillFlow?.name ?? null
   const verdict = word === 'finished' ? verdictOf(memberTally(state, comparison, member)) : null
   const tests = currentTests(member)
+  const toRun = !decision && testable(state, member)
   const checks = checksOf(member, memberReview(state, comparison, member), tests, {
     preset: comparison.skillFlowId !== null,
-    runs: !decision && testable(state, member)
+    runs: toRun
   })
   const gone = word === 'discarded' || word === 'removed'
   return (
@@ -118,7 +122,13 @@ export function CompareColumn({
           taskId && <p className="text-muted">{t('compare.page.notDone', { agent: name })}</p>
         )}
         {member.changes && <CompareFiles changes={member.changes} />}
-        {member.ended && member.changes && <CompareChecks preset={preset} {...checks} />}
+        {member.ended && member.changes && (
+          <CompareChecks
+            preset={preset}
+            {...checks}
+            onRunTests={toRun && tests && !testsSettled(member) ? onRunTests : null}
+          />
+        )}
         {report && <ReportedOpen name={name} open={report.open} />}
       </div>
     </article>

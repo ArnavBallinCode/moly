@@ -287,6 +287,7 @@ export const orchestrator: Pick<Translation<'ru'>, KeysOf<'orchestrator'>> = {
       testsAllPassed: 'Прошли',
       testsBroken: 'Упали',
       testsNext: 'Ещё не запускались',
+      runTests: 'Запустить тесты ещё раз',
       noTests: {
         uncommitted: 'Тесты не запускались: не вся работа закоммичена.',
         noCommand: 'Тесты не запускались: в проекте нет команды для тестов.',

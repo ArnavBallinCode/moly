@@ -255,6 +255,7 @@ export const orchestrator: Pick<Translation<'es'>, KeysOf<'orchestrator'>> = {
       testsAllPassed: 'Pasaron',
       testsBroken: 'Fallaron',
       testsNext: 'Aún sin ejecutar',
+      runTests: 'Ejecutar las pruebas otra vez',
       noTests: {
         uncommitted: 'No se ejecutaron pruebas: no todo el trabajo está en commits.',
         noCommand: 'No se ejecutaron pruebas: el proyecto no tiene un comando de pruebas.',

@@ -49,6 +49,14 @@ export function currentTests({ changes, tests }: ComparisonMember): MemberTests 
   return changes && tests?.commit === changes.commit ? tests : undefined
 }
 
+// Whether that result stands. One that never got going is tried again, as what stopped it may have
+// been put right since.
+export function testsSettled(member: ComparisonMember): boolean {
+  const tests = currentTests(member)
+  if (!tests) return false
+  return tests.result !== 'none' || (tests.why !== 'dependencies' && tests.why !== 'notStarted')
+}
+
 export interface Tally {
   passed: number
   failed: number
