@@ -226,8 +226,7 @@ export const orchestrator: Pick<Translation<'fr'>, KeysOf<'orchestrator'>> = {
         only: '{agent} est le seul dont le travail en commits a passé une vérification sans en échouer aucune. À vous de choisir.',
         checks: '{agent} a passé le plus de vérifications. À vous de choisir.',
         remarks:
-          '{agent} a passé autant de vérifications que les autres et laisse le moins de remarques. À vous de choisir.',
-        open: '{agent} a passé autant de vérifications que les autres et dit laisser le moins de points en suspens. À vous de choisir.'
+          '{agent} a passé autant de vérifications que les autres et laisse le moins de remarques. À vous de choisir.'
       },
       changed: 'Ce qui a changé',
       open: 'Ce qui reste en suspens',

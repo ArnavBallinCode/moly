@@ -146,7 +146,7 @@ describe('the suggestion', () => {
     expect(suggested()).toEqual({ agent: 'claude', why: 'only' })
   })
 
-  it('goes by checks passed, then remarks left, then things left open', () => {
+  it('goes by checks passed, then remarks left, never by what the agents say they left open', () => {
     compare(finished('', passed), finished('', passed))
     state.sessions[1].work = workOf('passed')
     expect(suggested()).toEqual({ agent: 'codex', why: 'checks' })
@@ -154,9 +154,7 @@ describe('the suggestion', () => {
     expect(suggested()).toEqual({ agent: 'codex', why: 'remarks' })
     state.sessions[0].work = workOf('passed')
     compare(finished(report('- A\n- B'), passed), finished(report('- A'), passed))
-    expect(suggested()).toEqual({ agent: 'codex', why: 'open' })
-    compare(finished(report('- A\n- B'), passed), finished('No sections', passed))
-    expect(suggested()).toEqual({ agent: 'claude', why: 'open' })
+    expect(suggested()).toBeNull()
   })
 
   it('is none on a tie and when no check ran', () => {

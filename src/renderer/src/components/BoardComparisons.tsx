@@ -1,7 +1,7 @@
 import { Columns3 } from 'lucide-react'
 import type { AppState } from '../../../shared/types'
 import type { BoardComparison } from '../board-comparisons'
-import { WORD_GLYPH } from '../comparison-view'
+import { resultGlyph, WORD_GLYPH } from '../comparison-view'
 import { ageLabel, agentName } from '../format'
 import { openComparison, selectTask, useMoly } from '../store'
 import { plural, t } from '../strings/t'
@@ -106,7 +106,7 @@ export function ComparisonReady({
         <ul className="grid gap-1 text-xs text-fg-2">
           {members.map(({ agent, word, verdict }) => (
             <li key={agent} className="flex items-center gap-2">
-              <StatusGlyph state={WORD_GLYPH[word]} />
+              <StatusGlyph state={resultGlyph(word, verdict)} />
               <AgentLogo agent={agent} decorative />
               <span className="font-medium">{agentName(agent)}</span>
               {word === 'finished' && verdict ? (

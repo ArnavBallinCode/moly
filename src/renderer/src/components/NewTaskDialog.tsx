@@ -207,11 +207,14 @@ export function NewTaskDialog(props: { state: AppState } & NewTaskRequest): Reac
       className="m-auto w-[480px] max-w-[calc(100vw-48px)] rounded-[10px] bg-bg text-fg shadow-pop backdrop:bg-scrim"
       onClose={closeNewTask}
     >
-      <form onSubmit={(event) => void submit(event)}>
+      <form
+        className="flex max-h-[calc(100vh-48px)] flex-col"
+        onSubmit={(event) => void submit(event)}
+      >
         <h2 id={titleId} className="px-4 pt-4 text-[13px] font-semibold">
           {t('newTask.title')}
         </h2>
-        <div className="grid gap-4 px-4 pt-3 pb-4">
+        <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto px-4 pt-3 pb-4">
           <div className="seg justify-self-start" role="group" aria-label={t('newTask.source')}>
             <button
               type="button"

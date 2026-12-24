@@ -11,7 +11,7 @@ import {
 } from '../../../shared/comparison-results'
 import type { AppState } from '../../../shared/types'
 import { checksOf } from '../compare-checks'
-import { memberFacts, wordOf, WORD_GLYPH } from '../comparison-view'
+import { memberFacts, resultGlyph, wordOf } from '../comparison-view'
 import { agentName, roughDurationLabel } from '../format'
 import { useNow } from '../hooks'
 import { useMoly } from '../store'
@@ -83,7 +83,7 @@ export function CompareColumn({
           <h3 className="font-semibold">{name}</h3>
           {suggested && <Pill tone="info">{t('compare.result.suggested')}</Pill>}
           <span className="ml-auto flex items-center gap-1.5 text-xs">
-            <StatusGlyph state={WORD_GLYPH[word]} />
+            <StatusGlyph state={resultGlyph(word, verdict)} />
             {verdict ? <VerdictPill verdict={verdict} /> : t(`compare.state.${word}`)}
           </span>
         </div>

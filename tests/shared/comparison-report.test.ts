@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { openCount, reportOf } from '../../src/shared/comparison-report'
+import { reportOf } from '../../src/shared/comparison-report'
 
 it.each([
   ['## What changed\n- Tags\n\n## Left open\n- No filter', '- Tags', '- No filter'],
@@ -19,11 +19,4 @@ it.each([
   'I say what changed: tags.'
 ])('leaves %j to be shown as it is', (message) => {
   expect(reportOf(message)).toBeNull()
-})
-
-it('counts what is left open', () => {
-  expect(openCount('Nothing.')).toBe(0)
-  expect(openCount('- None')).toBe(0)
-  expect(openCount('- One\n  more on it\n- Two\n3. Three')).toBe(3)
-  expect(openCount('The filter is missing.')).toBe(1)
 })

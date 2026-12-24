@@ -129,6 +129,26 @@ test('a required review preset blocks a start without one, and the default prese
   }
 })
 
+test('the buttons of the dialog stay in view in a low window, and only the fields scroll', async () => {
+  const launched = await launchWithSkillFlow((dir, state) => addAccounts(dir, state, ['codex']))
+  const { app, page } = launched
+  try {
+    await addProject(page)
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0].setSize(1100, 600)
+    })
+    const dialog = await openCompareDialog(page)
+    await expect(startButton(dialog, 2)).toBeInViewport({ ratio: 1 })
+    const preset = dialog.getByRole('button', { name: t('skillFlows.forSession') })
+    await expect(preset).not.toBeInViewport()
+    await preset.scrollIntoViewIfNeeded()
+    await expect(preset).toBeInViewport({ ratio: 1 })
+    await expect(startButton(dialog, 2)).toBeInViewport({ ratio: 1 })
+  } finally {
+    await close(launched)
+  }
+})
+
 test('a preset can be required only once there is one, and a requirement left without any can be turned off', async () => {
   let launched = await launchWithAgents(['claude', 'codex'])
   try {

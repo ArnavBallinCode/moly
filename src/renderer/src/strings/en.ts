@@ -1519,8 +1519,7 @@ export const en = {
         only: '{agent} is the only one with committed work that passed a check and failed none. The choice is yours.',
         checks: '{agent} passed the most checks. The choice is yours.',
         remarks:
-          '{agent} passed as many checks as any other and left the fewest review remarks. The choice is yours.',
-        open: '{agent} passed as many checks as any other and says it left the fewest things open. The choice is yours.'
+          '{agent} passed as many checks as any other and left the fewest review remarks. The choice is yours.'
       },
       changed: 'What changed',
       open: 'Left open',

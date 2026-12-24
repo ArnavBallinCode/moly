@@ -7,7 +7,6 @@ import {
   type MemberReview,
   type MemberTests
 } from './comparison'
-import { openCount, reportOf } from './comparison-report'
 import type { AgentKind, AppState, SessionWork, WorkItem } from './types'
 
 type StepStatus = WorkItem['steps'][number]['status']
@@ -114,13 +113,13 @@ export interface Suggestion {
 }
 
 // In the order they count.
-const AHEAD = ['checks', 'remarks', 'open'] as const
+const AHEAD = ['checks', 'remarks'] as const
 
 type Candidate = { agent: AgentKind } & Record<(typeof AHEAD)[number], number>
 
 // Only a finished, committed result that passed a check and failed none can be suggested. None is
-// while anything still runs, or when no result is ahead of the rest. An agent that does not say what
-// it left open comes after those that do.
+// while anything still runs, or when no result is ahead of the rest. What the agents
+// say of their own work counts for nothing: the one that admits less would win.
 export function suggestionOf(state: AppState, comparison: Comparison): Suggestion | null {
   if (comparisonPhase(state, comparison) !== 'ready') return null
   const finished = comparison.members.filter((member) => testable(state, member))
@@ -129,13 +128,11 @@ export function suggestionOf(state: AppState, comparison: Comparison): Suggestio
     .flatMap((member): Candidate[] => {
       const { passed, failed, waiting, left } = memberTally(state, comparison, member)
       if (passed === 0 || failed > 0 || waiting > 0) return []
-      const open = reportOf(member.ended?.message ?? '')?.open
       return [
         {
           agent: member.agent,
           checks: -passed,
-          remarks: left,
-          open: open ? openCount(open) : Number.MAX_SAFE_INTEGER
+          remarks: left
         }
       ]
     })

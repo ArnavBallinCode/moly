@@ -8,7 +8,7 @@ import {
   startBlock,
   type AgentChoice
 } from '../../src/renderer/src/compare-choice'
-import { memberFacts, wordOf } from '../../src/renderer/src/comparison-view'
+import { memberFacts, resultGlyph, wordOf } from '../../src/renderer/src/comparison-view'
 import { t } from '../../src/renderer/src/strings/t'
 import { defaultState } from '../../src/main/store'
 import type { ComparedAgent, Comparison } from '../../src/shared/comparison'
@@ -31,6 +31,14 @@ const quiet = {
 }
 let state: AppState
 let comparison: Comparison
+
+it('marks a finished result by its checks, never with a tick beside a failed one', () => {
+  expect(resultGlyph('finished', { kind: 'failed', count: 1 })).toBe('error')
+  expect(resultGlyph('finished', { kind: 'left', count: 1 })).toBe('waiting')
+  expect(resultGlyph('finished', { kind: 'passed', count: 1 })).toBe('done')
+  expect(resultGlyph('finished', null)).toBe('done')
+  expect(resultGlyph('running', { kind: 'failed', count: 1 })).toBe('running')
+})
 
 function addAccount(id: string, vendor: AgentKind): void {
   state.aiAccounts.push({ id, vendor, label: id, configDir: `/${id}`, email: null, createdAt: '' })

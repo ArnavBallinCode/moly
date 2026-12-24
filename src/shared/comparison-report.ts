@@ -36,12 +36,3 @@ export function reportOf(message: string): AgentReport | null {
   const changed = textOf(found.changed)
   return changed === null ? null : { changed, open: textOf(found.open) }
 }
-
-const NOTHING = /^(?:[-*]\s+)?(?:nothing|none)\.?$/i
-const LIST_ITEM = /^(?:[-*+]|\d+[.)])\s+\S/
-
-// How many things the agent says it left open: the items of its list, or one for plain text.
-export function openCount(open: string): number {
-  if (NOTHING.test(open)) return 0
-  return Math.max(splitLines(open).filter((line) => LIST_ITEM.test(line)).length, 1)
-}

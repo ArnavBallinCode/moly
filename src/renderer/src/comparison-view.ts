@@ -6,6 +6,7 @@ import {
   type ComparisonMember,
   type MemberWord
 } from '../../shared/comparison'
+import type { Verdict } from '../../shared/comparison-results'
 import { accountName } from '../../shared/start-accounts'
 import { taskSessions } from '../../shared/sessions'
 import type { AppState, PermissionRequest, QuickReplyState } from '../../shared/types'
@@ -30,6 +31,18 @@ export const WORD_GLYPH: Record<MemberWord, GlyphState> = {
   undone: 'idle',
   kept: 'done',
   discarded: 'idle'
+}
+
+const VERDICT_GLYPH: Record<Verdict['kind'], GlyphState> = {
+  passed: 'done',
+  failed: 'error',
+  left: 'waiting',
+  waiting: 'queued'
+}
+
+// The mark beside a result: its checks say more than that the agent finished.
+export function resultGlyph(word: MemberWord, verdict: Verdict | null): GlyphState {
+  return word === 'finished' && verdict ? VERDICT_GLYPH[verdict.kind] : WORD_GLYPH[word]
 }
 
 export function wordOf(

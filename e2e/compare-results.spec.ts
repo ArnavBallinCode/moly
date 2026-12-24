@@ -33,7 +33,7 @@ case "$(git branch --show-current)" in
   *codex)
     echo x > tags.txt; echo x > broken
     printf '\\n## What changed\\n- A tag menu\\n\\n## End\\n' ;;
-  *) echo x > tags.txt; echo 'All done, no sections.' ;;
+  *) echo x > tags.txt; echo x > broken; echo 'All done, no sections.' ;;
 esac
 git add . && git commit -qm 'Add tags'
 `
@@ -76,7 +76,7 @@ test('each result shows its own words, the files git counts and the tests that r
     await expect(grok).toContainText(t('compare.page.report', { agent: t('vendor.grok') }))
     await expect(grok).toContainText('All done, no sections.')
     await expect(page.getByRole('main')).toContainText(
-      t('compare.result.why.open', { agent: t('vendor.claude') }),
+      t('compare.result.why.only', { agent: t('vendor.claude') }),
       TURN
     )
     await expect(claude.getByText(t('compare.result.suggested'))).toBeVisible()
