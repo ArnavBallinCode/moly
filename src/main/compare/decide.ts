@@ -11,14 +11,18 @@ import { hasRemote } from '../git'
 import { discardWorktreeAndBranch } from '../orchestrator/local-merge'
 import { comparisonIn, saveStep, type CompareDeps } from './deps'
 import { keepResults } from './results'
+import { resumePick, settlePick } from './settle'
 
 export function pickComparison(d: CompareDeps, id: string, agent: AgentKind): Promise<PickResult> {
   return d.queue.run(id, async () => {
+    await resumePick(d, id)
     const state = d.store.get()
     const { decision, members, projectId, remote } = comparisonIn(state, id)
-    // A second click finds the first one's merge made.
-    if (decision?.kind === 'pick' && decision.agent === agent) return { kind: 'merged' }
-    if (decision?.kind === 'keep' && decision.agent === agent) return { kind: 'kept' }
+    // A second click finds the first one's pick made, and goes on with whatever is left of it.
+    if (decision && decision.kind !== 'reject' && decision.agent === agent) {
+      await finishDecision(d, id)
+      return { kind: decision.kind === 'pick' ? 'merged' : 'kept' }
+    }
     if (decision) throw new Error(t('compare.decided'))
     const member = memberOf({ members }, agent)
     const { taskId, sessionId } = member
@@ -99,30 +103,14 @@ async function askToGoOn(d: CompareDeps, id: string): Promise<void> {
 }
 
 export async function finishDecision(d: CompareDeps, id: string): Promise<void> {
+  await resumePick(d, id)
   await discardRest(d, id)
   await askToGoOn(d, id)
 }
 
-// Goes by the merge saved on the picked task, so an error after git's merge does not lose it.
-export async function settlePick(d: CompareDeps, id: string): Promise<void> {
-  const state = d.store.get()
-  const { decision, members } = comparisonIn(state, id)
-  if (decision?.kind !== 'pick' || decision.step !== 'merging') return
-  const { agent } = decision
-  const { taskId } = memberOf({ members }, agent)
-  const commit = state.tasks.find(({ id }) => id === taskId)?.localMerge?.merge?.commit
-  // The author has just dealt with this result, so the Board does not report it as finished.
-  if (commit)
-    d.store.update((draft) => {
-      for (const session of draft.sessions) if (session.taskId === taskId) session.unread = false
-    })
-  await saveStep(d, id, (comparison) => {
-    comparison.decision = commit ? { kind: 'pick', agent, step: 'discarding', commit } : null
-  })
-}
-
 export function rejectComparison(d: CompareDeps, id: string): Promise<void> {
   return d.queue.run(id, async () => {
+    await resumePick(d, id)
     const { decision } = comparisonIn(d.store.get(), id)
     if (decision && decision.kind !== 'reject') throw new Error(t('compare.decided'))
     if (!decision) {
