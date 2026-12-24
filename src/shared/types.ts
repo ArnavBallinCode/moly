@@ -1076,6 +1076,7 @@ export interface Settings {
   spaceId: string | null
   boardSelected: boolean
   previewWidth: number | null
+  sidebarWidth: number
   switching: SwitchSettings
   idleReaperMinutes: number
   // The tasks all orchestrators on this Mac build at the same time, whatever each one allows.

@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { GitBranch } from 'lucide-react'
+import { FolderGit2, GitBranch, GitBranchPlus, Ticket } from 'lucide-react'
 import {
   AGENT_KINDS,
   type AgentKind,
-  type Ticket,
+  type Ticket as TrackerTicket,
   type AppState,
   type ExistingTaskSource
 } from '../../../shared/types'
@@ -15,6 +15,7 @@ import {
   firstLeftOut,
   startBlock
 } from '../compare-choice'
+import { AgentRadio } from './AgentRadio'
 import { useNow } from '../hooks'
 import { newTaskPresets } from '../preset-readiness'
 import { newTaskProjectId, projectLabel, projectName } from '../board-model'
@@ -28,7 +29,6 @@ import {
 } from '../store'
 import { plural, t } from '../strings/t'
 import { AccountPills } from './AccountPills'
-import { AgentTile } from './AgentTile'
 import { ChoiceMenu } from './ChoiceMenu'
 import { CompareAccounts, CompareAgents, CompareSwitch, CompareText } from './CompareFields'
 import { useLoaded } from './skills/hooks'
@@ -72,7 +72,7 @@ export function NewTaskDialog(props: { state: AppState } & NewTaskRequest): Reac
   const { compare: compareSettings } = props.state.settings
   const leftOut = pickedLeftOut ?? firstLeftOut(compareChoices, compareSettings)
   const compared = chosenAgents(compareChoices, leftOut, compareAccounts, frozen)
-  const [ticket, setTicket] = useState<Ticket | null>(null)
+  const [ticket, setTicket] = useState<TrackerTicket | null>(null)
   const [sources, setSources] = useState<ExistingTaskSource[]>([])
   const [picked, setPicked] = useState('')
   const [baseBranch, setBaseBranch] = useState<string | null>(null)
@@ -204,24 +204,25 @@ export function NewTaskDialog(props: { state: AppState } & NewTaskRequest): Reac
       ref={dialogRef}
       closedby="any"
       aria-labelledby={titleId}
-      className="m-auto w-[480px] max-w-[calc(100vw-48px)] rounded-[10px] bg-bg text-fg shadow-pop backdrop:bg-scrim"
+      className="m-auto w-[480px] max-w-[calc(100vw-48px)] rounded-[16px] bg-bg text-fg shadow-pop backdrop:bg-scrim"
       onClose={closeNewTask}
     >
       <form
         className="flex max-h-[calc(100vh-48px)] flex-col"
         onSubmit={(event) => void submit(event)}
       >
-        <h2 id={titleId} className="px-4 pt-4 text-[13px] font-semibold">
+        <h2 id={titleId} className="px-4 pt-4 text-[15px] font-semibold">
           {t('newTask.title')}
         </h2>
         <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto px-4 pt-3 pb-4">
-          <div className="seg justify-self-start" role="group" aria-label={t('newTask.source')}>
+          <div className="seg fill" role="group" aria-label={t('newTask.source')}>
             <button
               type="button"
               aria-pressed={from === 'fresh'}
               disabled={busy}
               onClick={() => changeSource('fresh', projectId)}
             >
+              <GitBranchPlus />
               {t('newTask.fresh')}
             </button>
             <button
@@ -230,6 +231,7 @@ export function NewTaskDialog(props: { state: AppState } & NewTaskRequest): Reac
               disabled={busy}
               onClick={() => changeSource('existing', projectId)}
             >
+              <FolderGit2 />
               {t('newTask.existing')}
             </button>
             <button
@@ -238,6 +240,7 @@ export function NewTaskDialog(props: { state: AppState } & NewTaskRequest): Reac
               disabled={busy}
               onClick={() => changeSource('ticket', projectId)}
             >
+              <Ticket />
               {t('tickets.fromTicket')}
             </button>
           </div>
@@ -332,19 +335,12 @@ export function NewTaskDialog(props: { state: AppState } & NewTaskRequest): Reac
           ) : (
             <div role="radiogroup" aria-label={t('newTask.agent')} className="field">
               {t('newTask.agent')}
-              <div className="flex gap-2">
-                {compareChoices.map(({ agent: option, accounts, reason }) => (
-                  <AgentTile
-                    key={option}
-                    agent={option}
-                    role="radio"
-                    checked={agent === option}
-                    disabled={accounts.length === 0}
-                    reason={accounts.length === 0 ? reason : null}
-                    onClick={() => setAgent(option)}
-                  />
-                ))}
-              </div>
+              <AgentRadio
+                agents={AGENT_KINDS}
+                value={agent}
+                onChange={setAgent}
+                missing={(option) => startAccounts(props.state, projectId, option).length === 0}
+              />
             </div>
           )}
           {from === 'fresh' && projectId && (
@@ -363,7 +359,7 @@ export function NewTaskDialog(props: { state: AppState } & NewTaskRequest): Reac
           ) : (
             <div role="radiogroup" aria-label={t('newTask.account')} className="field">
               {t('newTask.account')}
-              <div className="flex flex-wrap gap-2">
+              <div className="grid max-h-44 gap-1.5 overflow-y-auto">
                 {!accounts.length ? (
                   <span className="font-normal text-muted">
                     {t('newTask.noAccount', { agent: agentName(agent) })}
@@ -399,7 +395,7 @@ export function NewTaskDialog(props: { state: AppState } & NewTaskRequest): Reac
             </div>
           )}
           {branchRow && (
-            <p className="flex h-8 items-center gap-2 rounded-md bg-bg-well px-2.5 text-xs text-muted">
+            <p className="flex items-center gap-2 text-xs text-muted">
               <GitBranch className="lucide size-3.5" />
               {branchRow.label}
               <span className="num min-w-0 truncate text-fg" title={branchRow.title}>
@@ -413,7 +409,7 @@ export function NewTaskDialog(props: { state: AppState } & NewTaskRequest): Reac
             </p>
           )}
         </div>
-        <footer className="flex items-center justify-end gap-2 border-t border-line px-4 py-3">
+        <footer className="flex items-center justify-end gap-2 px-4 pt-1 pb-4">
           {comparing && !presetsPending && (
             <span
               role="status"

@@ -13,6 +13,7 @@ import { isLiveSession } from '../../../shared/sessions'
 import { currentSpace } from '../space-navigation'
 import { LimitsButton } from './LimitsButton'
 import { SidebarFoot } from './SidebarFoot'
+import { crossfade } from '../page-transition'
 import { projectMovable, sidebarItems } from '../../../shared/sidebar-order'
 import { SidebarDragContext, useSidebarDragProvider } from '../sidebar-drag'
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -30,7 +31,6 @@ import {
   Globe,
   LayoutGrid,
   ListX,
-  PanelLeft,
   Plus,
   Settings,
   Unlink,
@@ -164,18 +164,9 @@ export function Sidebar({ state }: { state: AppState }): React.JSX.Element {
         <nav
           ref={swipeRef}
           aria-label={t('sidebar.rail')}
-          className={`flex min-h-0 flex-col pt-2 ${moving ? 'overflow-hidden' : ''}`}
+          className={`side-rail flex min-h-0 flex-col ${moving ? 'overflow-hidden' : ''}`}
         >
-          <div className="flex min-h-0 flex-1 flex-col items-center gap-2 overflow-y-auto overflow-x-hidden pb-2">
-            <button
-              type="button"
-              className="rail-item"
-              aria-label={t('sidebar.expand')}
-              title={shortcutTooltip(t('sidebar.expand'), state.settings.shortcuts.sidebar)}
-              onClick={toggleSidebar}
-            >
-              <PanelLeft />
-            </button>
+          <div className="flex min-h-0 flex-1 flex-col items-center gap-2 overflow-y-auto overflow-x-hidden pb-2 pt-1">
             <button
               type="button"
               className={`rail-item ${onBoard ? 'is-selected' : ''}`}
@@ -194,7 +185,7 @@ export function Sidebar({ state }: { state: AppState }): React.JSX.Element {
                 </span>
               )}
             </button>
-            <div className="h-px w-11 flex-none bg-line" />
+            <div className="h-px w-9 flex-none bg-line" />
             {spaces.map(({ item, status }, index) => {
               const selected = !onBoard && item.id === space?.id
               const dragProps = drag({ kind: 'spaces', id: item.id })
@@ -221,7 +212,7 @@ export function Sidebar({ state }: { state: AppState }): React.JSX.Element {
                 </button>
               )
             })}
-            <div className="h-px w-11 flex-none bg-line" />
+            <div className="h-px w-9 flex-none bg-line" />
             <div className="flex flex-none flex-col items-center gap-2">
               {projects.map((project) => {
                 const tasks = state.tasks.filter((task) => task.projectId === project.id)
@@ -261,13 +252,13 @@ export function Sidebar({ state }: { state: AppState }): React.JSX.Element {
               })}
             </div>
           </div>
-          <div className="flex flex-none flex-col self-center gap-2 border-t border-line pb-2 pt-2">
+          <div className="flex flex-none flex-col self-center gap-2 pb-2 pt-2">
             <button
               type="button"
               className="rail-item"
               aria-label={t('config.title')}
               title={t('config.title')}
-              onClick={() => openSettings('config')}
+              onClick={() => crossfade(() => openSettings('config'))}
             >
               <Sparkles />
             </button>
@@ -277,7 +268,7 @@ export function Sidebar({ state }: { state: AppState }): React.JSX.Element {
               className="rail-item"
               aria-label={t('settings.title')}
               title={t('settings.title')}
-              onClick={() => openSettings()}
+              onClick={() => crossfade(() => openSettings())}
             >
               <Settings />
             </button>
@@ -293,7 +284,7 @@ export function Sidebar({ state }: { state: AppState }): React.JSX.Element {
       <nav
         ref={swipeRef}
         aria-label={t('sidebar.label')}
-        className={`flex min-h-0 min-w-0 flex-col pt-2 ${moving ? 'overflow-hidden' : ''}`}
+        className={`flex min-h-0 min-w-0 flex-col ${moving ? 'overflow-hidden' : ''}`}
       >
         <div className="flex min-h-0 flex-1 flex-col">
           <SpaceTabs
@@ -321,7 +312,10 @@ export function Sidebar({ state }: { state: AppState }): React.JSX.Element {
                   </button>
                 </div>
                 {projects.length === 0 && (
-                  <p className="mx-4 text-xs text-muted">{t('sidebar.noProjects')}</p>
+                  <p className="mx-4 flex items-center gap-2 text-xs text-muted">
+                    <FolderGit2 className="lucide size-3.5" aria-hidden="true" />
+                    {t('sidebar.noProjects')}
+                  </p>
                 )}
                 <ul>
                   {projects.map((project) => (

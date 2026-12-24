@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react'
 import type { AccountOption } from '../../../shared/start-accounts'
 import type { LimitSnapshot } from '../../../shared/types'
 import { accountTooltip, snapshotOf } from '../limits'
@@ -33,7 +34,7 @@ export function AccountPills({
           disabled={disabled || frozen(account.id)}
           title={accountTooltip(snapshotOf(limits, account.id), new Date(now))}
           onClick={() => onChoose(account.id)}
-          className={`rounded-md border px-2.5 py-1.5 text-xs font-normal ${value === account.id ? 'border-accent bg-sel' : 'border-line-strong'}`}
+          className="option-card"
         >
           <StartAccount
             account={account}
@@ -42,6 +43,7 @@ export function AccountPills({
             best={best === account.id}
             frozen={frozen(account.id)}
           />
+          {value === account.id && <Check aria-hidden className="ml-auto" />}
         </button>
       ))}
     </>

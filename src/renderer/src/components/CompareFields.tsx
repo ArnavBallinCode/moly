@@ -4,8 +4,8 @@ import type { AgentChoice } from '../compare-choice'
 import { agentName } from '../format'
 import { t } from '../strings/t'
 import { AccountPills } from './AccountPills'
+import { AgentLogo } from './AgentLogo'
 import { AgentTile } from './AgentTile'
-import { VendorPlate } from './VendorPlate'
 
 export function CompareSwitch({
   on,
@@ -79,7 +79,6 @@ export function CompareAgents({
           <AgentTile
             key={agent}
             agent={agent}
-            role="checkbox"
             checked={chosen.some((item) => item.agent === agent)}
             disabled={disabled || reason !== null}
             reason={reason}
@@ -126,19 +125,23 @@ export function CompareAccounts({
             key={agent}
             role="radiogroup"
             aria-label={t('compare.start.accountOf', { agent: agentName(agent) })}
-            className="flex flex-wrap items-center gap-2"
+            className="flex items-start gap-2"
           >
-            <VendorPlate agent={agent} />
-            <AccountPills
-              accounts={accounts}
-              value={accountOf(agent)}
-              best={best}
-              limits={limits}
-              now={now}
-              frozen={frozen}
-              disabled={disabled}
-              onChoose={(accountId) => onAccount(agent, accountId)}
-            />
+            <span className="choice-mark small mt-1 flex-none">
+              <AgentLogo agent={agent} title={null} decorative />
+            </span>
+            <div className="grid max-h-44 min-w-0 flex-1 gap-1.5 overflow-y-auto">
+              <AccountPills
+                accounts={accounts}
+                value={accountOf(agent)}
+                best={best}
+                limits={limits}
+                now={now}
+                frozen={frozen}
+                disabled={disabled}
+                onChoose={(accountId) => onAccount(agent, accountId)}
+              />
+            </div>
           </div>
         ))}
     </div>
