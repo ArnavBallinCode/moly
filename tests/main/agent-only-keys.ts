@@ -164,6 +164,7 @@ export const AGENT_ONLY_KEYS: readonly StringKey[] = [
   'mergeGuards.compared',
   'mergeGuards.comparedReport',
   'mergeGuards.direct',
+  'mergeGuards.kept',
   'mergeGuards.localFolder',
   'mergeGuards.manual',
   'mergeGuards.noRemote',

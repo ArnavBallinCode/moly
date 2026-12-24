@@ -114,12 +114,13 @@ export const orchestrator: Pick<Translation<'uk'>, KeysOf<'orchestrator'>> = {
     taskTitle: '{title} · {agent}',
     held: 'Цю роботу ще порівнюють. Спершу виберіть результат або відхиліть усі.',
     discarding: 'Цей worktree видаляється',
-    notLocal:
-      'Цей проєкт має віддалений репозиторій, тож Moly не може злити вибраний результат у локальну папку. Порівняння агентів працює лише в проєктах без нього.',
+    remoteChanged:
+      'Після запуску агентів у проєкту з’явився або зник віддалений репозиторій, тож вибір тепер працює інакше. Виберіть ще раз, щоб побачити, як.',
     notCompared: '{agent} не бере участі в цьому порівнянні.',
     notReady: '{agent} ще не має результату, який можна взяти.',
     nothingToMerge:
       'У {agent} немає комітів, яких бракує вашій локальній папці, тож зливати нічого.',
+    nothingToKeep: '{agent}: змін немає, тож залишати нічого.',
     decided: 'Ви вже зробили вибір у цьому порівнянні.',
     undecided: 'Спершу виберіть результат або відхиліть усі.',
     discardFailed: 'Не вдалося видалити worktree {agent}: {message}',
@@ -133,7 +134,7 @@ export const orchestrator: Pick<Translation<'uk'>, KeysOf<'orchestrator'>> = {
     start: {
       agents: 'Порівняти агентів',
       about:
-        'Дайте 2 або 3 агентам ту саму роботу, кожному у своєму worktree. Ви виберете один результат, і Moly зіллє лише його.',
+        'Дайте 2 або 3 агентам ту саму роботу, кожному у своєму worktree. Ви виберете, чию залишити.',
       text: 'Що зробити',
       textPlaceholder: 'Опишіть роботу. Кожен агент отримає ті самі слова.',
       choose: 'Агенти (2 або 3)',
@@ -205,11 +206,12 @@ export const orchestrator: Pick<Translation<'uk'>, KeysOf<'orchestrator'>> = {
       removed: 'Видалено',
       merged: 'Злито',
       undone: 'Злиття скасовано',
+      kept: 'Залишено',
       discarded: 'Відкинуто'
     },
     page: {
       intro:
-        'Агенти роблять ту саму роботу, кожен у своєму worktree. Прочитайте, що зробив кожен, і виберіть одного. Moly зіллє лише його роботу.',
+        'Агенти роблять ту саму роботу, кожен у своєму worktree. Прочитайте, що зробив кожен, і виберіть, чию роботу залишити.',
       rejectAll: 'Відхилити всі',
       workedFor: 'час роботи: {time}',
       account: 'акаунт: {account}',
@@ -225,6 +227,7 @@ export const orchestrator: Pick<Translation<'uk'>, KeysOf<'orchestrator'>> = {
       deletedNote: 'Worktree, його гілку та чати видалено.',
       kept: 'Злито у вашу локальну папку.',
       undoneNote: 'Злиття скасовано. Worktree і його гілка досі тут.',
+      goesOn: 'Далі це звичайний worktree.',
       undo: 'Скасувати це злиття'
     },
     result: {
@@ -321,6 +324,8 @@ export const orchestrator: Pick<Translation<'uk'>, KeysOf<'orchestrator'>> = {
       finish: 'Завершити видалення',
       merged: 'Результат {agent} злито у вашу локальну папку.',
       mergedNote: 'Інші worktree, їхні гілки та чати видалено. Звіт кожного агента збережено тут.',
+      asking: 'Moly просить {agent} продовжити роботу зі своєю гілкою…',
+      kept: 'Ви залишили результат {agent}.',
       undone: 'Злиття {agent} скасовано.',
       undoneNote:
         'Ваша локальна папка знову така, як була. Worktree {agent} досі тут; видалені результати не повернуться.',
@@ -336,6 +341,19 @@ export const orchestrator: Pick<Translation<'uk'>, KeysOf<'orchestrator'>> = {
       refused: 'Якщо злити не вдасться, нічого не буде видалено.',
       confirm: 'Злити результат {agent}',
       busy: 'Зливається…'
+    },
+    keep: {
+      title: 'Залишити результат {agent}?',
+      manual: 'Moly залишить гілку {branch}. Нічого не буде надіслано чи злито: це вирішуєте ви.',
+      pr: 'Moly залишить гілку {branch} і попросить {agent} надіслати її та відкрити pull request.',
+      'pr-auto':
+        'Moly залишить гілку {branch} і попросить {agent} надіслати її, відкрити pull request і злити його, коли пройдуть перевірки.',
+      direct:
+        'Moly залишить гілку {branch} і попросить {agent} злити її в основну гілку проєкту й надіслати.',
+      deletes:
+        'Moly видалить worktree, гілку й чати всіх інших агентів ({agents}) разом із незакоміченими файлами. Вони не повернуться.',
+      confirm: 'Залишити результат {agent}',
+      busy: 'Зберігається…'
     },
     reject: {
       title: 'Відхилити всі результати?',

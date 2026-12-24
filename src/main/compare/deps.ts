@@ -9,10 +9,7 @@ import type { CompareTests } from './tests'
 
 export interface CompareDeps {
   store: Pick<StateStore, 'get' | 'update' | 'flush'>
-  sessions: Pick<
-    SessionManager,
-    'createTask' | 'getTaskBase' | 'sendPrompt' | 'lockTask' | 'cancel' | 'transition'
-  >
+  sessions: Pick<SessionManager, 'createTask' | 'sendPrompt' | 'lockTask' | 'cancel' | 'transition'>
   localMerge: LocalMergeDeps
   startOptions: (input: Omit<NewTaskInput, 'title'>) => CreateSessionOptions
   dropLimitWait: (sessionId: string) => void

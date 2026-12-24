@@ -28,6 +28,7 @@ export const WORD_GLYPH: Record<MemberWord, GlyphState> = {
   removed: 'idle',
   merged: 'done',
   undone: 'idle',
+  kept: 'done',
   discarded: 'idle'
 }
 

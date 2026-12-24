@@ -29,13 +29,14 @@ import { KeyedQueue } from '../../src/main/keyed-queue'
 import { defaultState } from '../../src/main/store'
 import {
   forgetComparedTask,
+  held,
   linkMember,
   type Comparison,
   type ComparisonInput
 } from '../../src/shared/comparison'
 import { newOrchestrator } from '../../src/shared/orchestrator/state'
 import type { AgentKind, AppState, Task, TurnEnd } from '../../src/shared/types'
-import { t } from '../../src/renderer/src/strings/t'
+import { t, tEnglish } from '../../src/renderer/src/strings/t'
 import { fixtureGitEnv, runGit } from '../fixtures/git'
 import { sessionOf, taskOf } from '../fixtures/session'
 
@@ -178,7 +179,6 @@ beforeEach(async () => {
   const sessions = {
     createTask,
     lockTask,
-    getTaskBase: async () => 'refs/heads/main',
     sendPrompt: async (id: string, text: string) => {
       sent.push([id, text])
       return {}
@@ -267,13 +267,6 @@ describe('starting a comparison', () => {
       t('compare.needsPreset')
     )
     expect([state.comparisons, state.tasks]).toEqual([[], []])
-  })
-
-  it('refuses a project with a remote before it makes anything', async () => {
-    await git('remote', 'add', 'origin', join(root, 'none.git'))
-    await expect(startComparison(d, input())).rejects.toThrow(t('compare.notLocal'))
-    expect(state.comparisons).toEqual([])
-    expect(await branches()).toEqual(['main'])
   })
 })
 
@@ -400,6 +393,109 @@ describe('picking a result', () => {
     expect(existsSync(join(repo, 'tags.txt'))).toBe(false)
     expect(only().decision).toMatchObject({ kind: 'pick', undone: true })
     expect(await worktrees()).toBe(1)
+  })
+})
+
+describe('in a project with a remote', () => {
+  const origin = (...args: string[]): Promise<string> =>
+    runGit(env, join(root, 'origin.git'), ...args)
+
+  beforeEach(async () => {
+    await runGit(env, root, 'init', '-q', '--bare', '-b', 'main', join(root, 'origin.git'))
+    await git('remote', 'add', 'origin', join(root, 'origin.git'))
+    await git('push', '-q', '-u', 'origin', 'main')
+    sent.length = 0
+  })
+
+  it('keeps the picked branch, deletes the others and asks its agent to go on by the policy, once', async () => {
+    const id = await ready()
+    sent.length = 0
+    const { branch } = state.tasks[1]
+    const tip = await git('rev-parse', branch)
+    const picks = await Promise.all([
+      pickComparison(d, id, 'codex'),
+      pickComparison(d, id, 'codex')
+    ])
+    expect(picks).toEqual([{ kind: 'kept' }, { kind: 'kept' }])
+    expect(await main()).toBe(base)
+    expect(await origin('for-each-ref', '--format=%(refname:short)')).toBe('main')
+    expect(await git('rev-parse', branch)).toBe(tip)
+    expect(await branches()).toEqual(['main', branch])
+    expect(await worktrees()).toBe(1)
+    expect(only().decision).toEqual({ kind: 'keep', agent: 'codex', step: 'done' })
+    expect(held(state, 'codex')).toBe(false)
+    expect(sent).toEqual([['codex', expect.stringContaining('gh pr create')]])
+    await expect(pickComparison(d, id, 'claude')).rejects.toThrow(t('compare.decided'))
+    await expect(rejectComparison(d, id)).rejects.toThrow(t('compare.decided'))
+  })
+
+  it.each(['manual', 'pr-auto', 'direct'] as const)(
+    'follows the %s policy of the project',
+    async (policy) => {
+      state.projects[0].overrides.mergePolicy = policy
+      const id = await ready()
+      sent.length = 0
+      await pickComparison(d, id, 'claude')
+      const rule = tEnglish(`mergeGuards.${policy}`, { branch: 'main' })
+      expect(sent).toEqual(policy === 'manual' ? [] : [['claude', expect.stringContaining(rule)]])
+      expect(only().decision?.step).toBe('done')
+    }
+  )
+
+  it('starts from the newest commit of the remote when the folder is only behind it', async () => {
+    await writeFile(join(repo, 'newer.txt'), 'newer\n')
+    await git('add', '.')
+    await git('commit', '-qm', 'Newer')
+    const newer = await main()
+    await git('push', '-q', 'origin', 'main')
+    await git('reset', '-q', '--hard', base)
+    await startComparison(d, input())
+    expect(only()).toMatchObject({ baseCommit: newer, remote: true })
+    expect(state.tasks.map(({ baseCommit }) => baseCommit)).toEqual([newer, newer, newer])
+    expect(await main()).toBe(base)
+  })
+
+  it('keeps nothing of an agent that changed nothing, and still lets another be picked', async () => {
+    const id = await ready()
+    await runGit(env, state.tasks[0].worktreePath, 'reset', '-q', '--hard', base)
+    await expect(pickComparison(d, id, 'claude')).rejects.toThrow(
+      t('compare.nothingToKeep', { agent: t('vendor.claude') })
+    )
+    expect(only().decision).toBeNull()
+    expect(await worktrees()).toBe(3)
+    expect(await pickComparison(d, id, 'grok')).toEqual({ kind: 'kept' })
+  })
+
+  it('asks again before a pick that would do something else, once the remote is gone', async () => {
+    const id = await ready()
+    await git('remote', 'remove', 'origin')
+    await expect(pickComparison(d, id, 'codex')).rejects.toThrow(t('compare.remoteChanged'))
+    expect(only()).toMatchObject({ decision: null })
+    expect(only().remote).toBeUndefined()
+    expect(await worktrees()).toBe(3)
+    expect(await pickComparison(d, id, 'codex')).toEqual({ kind: 'merged' })
+  })
+
+  it('stays with the pick when its agent could not be asked, and asks on another try', async () => {
+    const id = await ready()
+    sent.length = 0
+    vi.spyOn(d.sessions, 'sendPrompt').mockRejectedValueOnce(new Error('signed out'))
+    await expect(pickComparison(d, id, 'codex')).rejects.toThrow('signed out')
+    expect(only().decision).toEqual({ kind: 'keep', agent: 'codex', step: 'asking' })
+    await finishComparison(d, id)
+    expect(only().decision?.step).toBe('done')
+    expect(sent.map(([id]) => id)).toEqual(['codex'])
+  })
+
+  it('after a restart goes on deleting, then asks the agent that was kept', async () => {
+    await ready()
+    sent.length = 0
+    only().decision = { kind: 'keep', agent: 'codex', step: 'discarding' }
+    await recoverComparisons(d)
+    await recoverComparisons(d)
+    expect(only().decision?.step).toBe('done')
+    expect(await worktrees()).toBe(1)
+    expect(sent.map(([id]) => id)).toEqual(['codex'])
   })
 })
 

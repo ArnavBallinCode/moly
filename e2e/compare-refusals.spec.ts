@@ -17,7 +17,7 @@ import {
   pickResult,
   worktreeOf
 } from './comparison'
-import { close, openSpace, TURN } from './launch'
+import { close, TURN } from './launch'
 
 test.setTimeout(90_000)
 
@@ -89,27 +89,6 @@ test('every refused merge says why, keeps every result, and the same pick works 
       worktrees: 1,
       status: ''
     })
-  } finally {
-    await close(launched)
-  }
-})
-
-test('a project with a remote says before the start that it cannot compare agents, and refuses a start', async () => {
-  const launched = await launchWithAgents()
-  const { page, repo, dir } = launched
-  try {
-    await runGit(fixtureGitEnv(dir), repo, 'remote', 'add', 'origin', join(dir, 'none.git'))
-    const before = await gitView(launched)
-    await expect(compare(page, 'COMMIT tags.txt')).rejects.toThrow(t('compare.notLocal'))
-    await openSpace(page, 'Default')
-    await page
-      .getByRole('main')
-      .getByRole('button', { name: t('board.newTask'), exact: true })
-      .click()
-    const dialog = page.getByRole('dialog', { name: t('newTask.title') })
-    await expect(dialog.getByText(t('compare.notLocal'))).toBeVisible()
-    await expect(dialog.getByRole('switch', { name: t('compare.start.agents') })).toBeDisabled()
-    expect(await gitView(launched)).toEqual(before)
   } finally {
     await close(launched)
   }

@@ -67,9 +67,7 @@ export function NewTaskDialog(props: { state: AppState } & NewTaskRequest): Reac
   const [text, setText] = useState('')
   const [pickedLeftOut, setLeftOut] = useState<ReadonlySet<AgentKind> | null>(null)
   const [compareAccounts, setCompareAccounts] = useState<Partial<Record<AgentKind, string>>>({})
-  const [remote, setRemote] = useState<{ projectId: string; has: boolean } | null>(null)
-  const hasRemote = remote?.projectId === projectId ? remote.has : null
-  const comparing = compareOn && from === 'fresh' && hasRemote === false
+  const comparing = compareOn && from === 'fresh'
   const compareChoices = agentChoices(props.state, projectId, limits, now)
   const { compare: compareSettings } = props.state.settings
   const leftOut = pickedLeftOut ?? firstLeftOut(compareChoices, compareSettings)
@@ -128,22 +126,6 @@ export function NewTaskDialog(props: { state: AppState } & NewTaskRequest): Reac
       active = false
     }
   }, [from, projectId])
-
-  useEffect(() => {
-    if (!projectId) return
-    let active = true
-    window.moly
-      .projectHasRemote(projectId)
-      .then((has) => {
-        if (active) setRemote({ projectId, has })
-      })
-      .catch((failure: unknown) => {
-        if (active) setError(errorMessage(failure))
-      })
-    return () => {
-      active = false
-    }
-  }, [projectId])
 
   const changeSource = (nextFrom: typeof from, nextProjectId: string): void => {
     if (nextFrom === from && nextProjectId === projectId) return
@@ -363,12 +345,7 @@ export function NewTaskDialog(props: { state: AppState } & NewTaskRequest): Reac
             </div>
           )}
           {from === 'fresh' && projectId && (
-            <CompareSwitch
-              on={comparing}
-              refusal={hasRemote ? t('compare.notLocal') : null}
-              disabled={busy || hasRemote === null}
-              onChange={setCompareOn}
-            />
+            <CompareSwitch on={comparing} disabled={busy} onChange={setCompareOn} />
           )}
           {comparing ? (
             <CompareAccounts

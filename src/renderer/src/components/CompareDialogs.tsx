@@ -1,9 +1,28 @@
 import { Undo2 } from 'lucide-react'
-import { comparisonPhase, memberOf, memberState, type Comparison } from '../../../shared/comparison'
+import { byId } from '../../../shared/by-id'
+import {
+  comparisonPhase,
+  memberOf,
+  memberState,
+  type Comparison,
+  type ComparisonMember
+} from '../../../shared/comparison'
 import type { AgentKind, AppState } from '../../../shared/types'
 import { agentName } from '../format'
 import { listNames, t } from '../strings/t'
 import { ConfirmDialog } from './ConfirmDialog'
+
+function othersOf(
+  state: AppState,
+  { members }: Comparison,
+  agent: AgentKind
+): { others: ComparisonMember[]; working: boolean } {
+  const others = members.filter((member) => member.agent !== agent && member.taskId)
+  return {
+    others,
+    working: others.some((member) => memberState(state, member) === 'running')
+  }
+}
 
 export function PickDialog({
   state,
@@ -18,8 +37,7 @@ export function PickDialog({
   onConfirm: () => Promise<void>
   onClose: () => void
 }): React.JSX.Element {
-  const others = comparison.members.filter((member) => member.agent !== agent && member.taskId)
-  const working = others.some((member) => memberState(state, member) === 'running')
+  const { others, working } = othersOf(state, comparison, agent)
   const name = agentName(agent)
   return (
     <ConfirmDialog
@@ -40,6 +58,50 @@ export function PickDialog({
         {working && `${t('compare.pick.stops')} `}
         {t('compare.pick.refused')}
       </p>
+    </ConfirmDialog>
+  )
+}
+
+// In a project with a remote, whose merge policy says what becomes of the branch.
+export function KeepDialog({
+  state,
+  comparison,
+  agent,
+  onConfirm,
+  onClose
+}: {
+  state: AppState
+  comparison: Comparison
+  agent: AgentKind
+  onConfirm: () => Promise<void>
+  onClose: () => void
+}): React.JSX.Element {
+  const { others, working } = othersOf(state, comparison, agent)
+  const name = agentName(agent)
+  const project = byId(state.projects, comparison.projectId, 'project')
+  const policy = project.overrides.mergePolicy ?? state.settings.mergePolicy
+  return (
+    <ConfirmDialog
+      title={t('compare.keep.title', { agent: name })}
+      confirmLabel={t('compare.keep.confirm', { agent: name })}
+      busyLabel={t('compare.keep.busy')}
+      onConfirm={onConfirm}
+      onClose={onClose}
+    >
+      <p>
+        {t(`compare.keep.${policy}`, {
+          agent: name,
+          branch: memberOf(comparison, agent).branch ?? ''
+        })}
+      </p>
+      {others.length > 0 && (
+        <p>
+          {t('compare.keep.deletes', {
+            agents: listNames(others.map((member) => agentName(member.agent)))
+          })}
+        </p>
+      )}
+      {working && <p className="text-muted">{t('compare.pick.stops')}</p>}
     </ConfirmDialog>
   )
 }

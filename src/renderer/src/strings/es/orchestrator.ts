@@ -109,12 +109,13 @@ export const orchestrator: Pick<Translation<'es'>, KeysOf<'orchestrator'>> = {
     taskTitle: '{title} · {agent}',
     held: 'Este trabajo aún se está comparando. Primero elige un resultado o recházalos todos.',
     discarding: 'Este worktree se está eliminando',
-    notLocal:
-      'Este proyecto tiene un remoto, así que Moly no puede fusionar en la carpeta local el resultado que elijas. Comparar agentes solo funciona en proyectos sin remoto.',
+    remoteChanged:
+      'El remoto de este proyecto se añadió o se quitó desde que empezaron los agentes, así que elegir ahora hace otra cosa. Elige de nuevo para ver qué.',
     notCompared: '{agent} no participa en esta comparación.',
     notReady: '{agent} aún no tiene un resultado que usar.',
     nothingToMerge:
       '{agent} no hizo ningún commit que no esté ya en tu carpeta local, así que no hay nada que fusionar.',
+    nothingToKeep: '{agent} no cambió nada, así que no hay nada que conservar.',
     decided: 'Ya decidiste esta comparación.',
     undecided: 'Primero elige un resultado o recházalos todos.',
     discardFailed: 'No se pudo eliminar el worktree de {agent}: {message}',
@@ -128,7 +129,7 @@ export const orchestrator: Pick<Translation<'es'>, KeysOf<'orchestrator'>> = {
     start: {
       agents: 'Comparar agentes',
       about:
-        'Encarga el mismo trabajo a 2 o 3 agentes, cada uno en su propio worktree. Tú eliges un resultado y Moly fusiona solo ese.',
+        'Encarga el mismo trabajo a 2 o 3 agentes, cada uno en su propio worktree. Tú eliges cuál conservar.',
       text: 'Qué construir',
       textPlaceholder: 'Describe el trabajo. Todos los agentes reciben las mismas palabras.',
       choose: 'Agentes (2 o 3)',
@@ -189,11 +190,12 @@ export const orchestrator: Pick<Translation<'es'>, KeysOf<'orchestrator'>> = {
       removed: 'Eliminado',
       merged: 'Fusionado',
       undone: 'Fusión deshecha',
+      kept: 'Conservado',
       discarded: 'Descartado'
     },
     page: {
       intro:
-        'Los agentes hacen el mismo trabajo, cada uno en su propio worktree. Lee qué hizo cada uno y elige uno. Moly fusiona solo ese.',
+        'Los agentes hacen el mismo trabajo, cada uno en su propio worktree. Lee qué hizo cada uno y elige cuál conservar.',
       rejectAll: 'Rechazar todos',
       workedFor: 'trabajó {time}',
       account: 'con {account}',
@@ -209,6 +211,7 @@ export const orchestrator: Pick<Translation<'es'>, KeysOf<'orchestrator'>> = {
       deletedNote: 'El worktree, su rama y sus chats están eliminados.',
       kept: 'Fusionado en tu carpeta local.',
       undoneNote: 'La fusión se deshizo. El worktree y su rama siguen aquí.',
+      goesOn: 'Sigue como un worktree normal.',
       undo: 'Deshacer esta fusión'
     },
     result: {
@@ -281,6 +284,8 @@ export const orchestrator: Pick<Translation<'es'>, KeysOf<'orchestrator'>> = {
       merged: 'El resultado de {agent} está fusionado en tu carpeta local.',
       mergedNote:
         'Los demás worktrees, sus ramas y sus chats están eliminados. Lo que informó cada agente se conserva aquí.',
+      asking: 'Pidiendo a {agent} que siga con su rama…',
+      kept: 'Conservaste el resultado de {agent}.',
       undone: 'La fusión de {agent} se deshizo.',
       undoneNote:
         'Tu carpeta local está como antes. El worktree de {agent} sigue aquí; los resultados eliminados no vuelven.',
@@ -297,6 +302,20 @@ export const orchestrator: Pick<Translation<'es'>, KeysOf<'orchestrator'>> = {
       refused: 'Si la fusión no se puede hacer, no se elimina nada.',
       confirm: 'Fusionar el resultado de {agent}',
       busy: 'Fusionando…'
+    },
+    keep: {
+      title: '¿Conservar el resultado de {agent}?',
+      manual:
+        'Moly conserva la rama {branch}. No se sube ni se fusiona nada; eso queda en tus manos.',
+      pr: 'Moly conserva la rama {branch} y pide a {agent} que la suba y abra un pull request.',
+      'pr-auto':
+        'Moly conserva la rama {branch} y pide a {agent} que la suba, abra un pull request y lo fusione cuando pasen sus verificaciones.',
+      direct:
+        'Moly conserva la rama {branch} y pide a {agent} que la fusione en la rama principal del proyecto y la suba.',
+      deletes:
+        'Moly elimina el worktree, la rama y los chats de todos los demás agentes ({agents}), incluidos los archivos sin commit. No vuelven.',
+      confirm: 'Conservar el resultado de {agent}',
+      busy: 'Conservando…'
     },
     reject: {
       title: '¿Rechazar todos los resultados?',

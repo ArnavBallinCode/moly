@@ -69,6 +69,11 @@ const decision = z.discriminatedUnion('kind', [
     commit: z.string().optional(),
     undone: z.boolean().optional()
   }),
+  z.object({
+    kind: z.literal('keep'),
+    agent,
+    step: z.enum(['discarding', 'asking', 'done'])
+  }),
   z.object({ kind: z.literal('reject'), step: z.enum(['discarding', 'done']) })
 ])
 
@@ -79,6 +84,7 @@ const comparison: z.ZodType<Comparison> = z
     title: z.string(),
     text: z.string(),
     baseCommit: z.string(),
+    remote: z.literal(true).optional(),
     createdAt: z.string(),
     skillFlowId: z.string().nullable(),
     members: z.array(member).min(MIN_COMPARED).max(MAX_COMPARED),
@@ -88,7 +94,9 @@ const comparison: z.ZodType<Comparison> = z
   .refine(({ members }) => new Set(members.map(({ agent }) => agent)).size === members.length)
   .refine(
     ({ members, decision }) =>
-      decision?.kind !== 'pick' || members.some(({ agent }) => agent === decision.agent)
+      !decision ||
+      decision.kind === 'reject' ||
+      members.some(({ agent }) => agent === decision.agent)
   )
 
 export function validComparisons(value: unknown): boolean {

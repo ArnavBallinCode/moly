@@ -71,7 +71,7 @@ export function CompareColumn({
   return (
     <article
       aria-label={name}
-      className={`flex min-w-0 flex-col rounded-lg border bg-bg ${word === 'merged' ? 'border-st-done' : 'border-line-strong'} ${gone ? 'text-muted' : ''}`}
+      className={`flex min-w-0 flex-col rounded-lg border bg-bg ${word === 'merged' || word === 'kept' ? 'border-st-done' : 'border-line-strong'} ${gone ? 'text-muted' : ''}`}
     >
       <header className="grid gap-1.5 border-b border-line px-3 pt-3 pb-2.5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">

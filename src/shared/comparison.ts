@@ -10,6 +10,7 @@ import {
   AGENT_KINDS,
   type AgentKind,
   type AppState,
+  type LocalMergeBar,
   type Session,
   type TurnEnd,
   type WorkItem
@@ -103,6 +104,9 @@ export interface ComparisonMember extends ComparedAgent {
   review?: MemberReview
 }
 
+// merged and kept: the pick went through; otherwise why it could not be merged.
+export type PickResult = LocalMergeBar | { kind: 'kept' }
+
 export type Decision =
   | {
       kind: 'pick'
@@ -112,6 +116,9 @@ export type Decision =
       commit?: string
       undone?: boolean
     }
+  // In a project with a remote: the branch is kept and goes on by the project's merge policy.
+  // asking: the others are gone, the agent has not been told to go on yet.
+  | { kind: 'keep'; agent: AgentKind; step: 'discarding' | 'asking' | 'done' }
   | { kind: 'reject'; step: 'discarding' | 'done' }
 
 export interface Comparison {
@@ -120,6 +127,8 @@ export interface Comparison {
   title: string
   text: string
   baseCommit: string
+  // The project had a remote when the agents started, so the pick is kept instead of merged.
+  remote?: true
   createdAt: string
   skillFlowId: string | null
   members: ComparisonMember[]
@@ -143,11 +152,12 @@ export function memberOf(
 
 function picked(comparison: Comparison, member: ComparisonMember): boolean {
   const { decision } = comparison
-  return decision?.kind === 'pick' && decision.step !== 'merging' && decision.agent === member.agent
+  if (!decision || decision.kind === 'reject' || decision.agent !== member.agent) return false
+  return decision.kind === 'keep' || decision.step !== 'merging'
 }
 
 // Whether a comparison still has a say over the task: nothing but the author's pick may merge it,
-// hand it over or clean it up. A picked task is an ordinary one from its merge on.
+// hand it over or clean it up. A picked task is an ordinary one once it is merged or kept.
 export function held(state: AppState, taskId: string): boolean {
   const comparison = comparisonOf(state, taskId)
   const member = comparison?.members.find((member) => member.taskId === taskId)
@@ -179,7 +189,7 @@ function settled(state: MemberState): boolean {
   return state === 'removed' || OUTCOMES.some((outcome) => outcome === state)
 }
 
-export type MemberWord = MemberState | 'waiting' | 'merged' | 'undone' | 'discarded'
+export type MemberWord = MemberState | 'waiting' | 'merged' | 'undone' | 'kept' | 'discarded'
 
 // The state as the author reads it. waits: a session of the member's task asks for something.
 export function memberWord(
@@ -189,8 +199,10 @@ export function memberWord(
   waits: boolean
 ): MemberWord {
   const { decision } = comparison
-  if (picked(comparison, member))
+  if (picked(comparison, member)) {
+    if (decision?.kind === 'keep') return 'kept'
     return decision?.kind === 'pick' && decision.undone ? 'undone' : 'merged'
+  }
   if (decision && member.taskId === null && member.notStarted === undefined) return 'discarded'
   const now = memberState(state, member)
   return waits && (now === 'running' || now === 'stopped' || now === 'finished') ? 'waiting' : now

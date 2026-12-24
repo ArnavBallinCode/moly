@@ -112,12 +112,13 @@ export const orchestrator: Pick<Translation<'fr'>, KeysOf<'orchestrator'>> = {
     taskTitle: '{title} · {agent}',
     held: 'Ce travail est encore en cours de comparaison. Choisissez d’abord un résultat ou rejetez-les tous.',
     discarding: 'Ce worktree est en cours de suppression',
-    notLocal:
-      'Ce projet a un dépôt distant, Moly ne peut donc pas fusionner dans le dossier local le résultat que vous choisissez. Comparer des agents ne marche que dans les projets qui n’en ont pas.',
+    remoteChanged:
+      'Le dépôt distant de ce projet a été ajouté ou retiré depuis le départ des agents, un choix a donc maintenant un autre effet. Choisissez à nouveau pour voir lequel.',
     notCompared: '{agent} ne fait pas partie de cette comparaison.',
     notReady: '{agent} n’a pas encore de résultat à utiliser.',
     nothingToMerge:
       '{agent} n’a fait aucun commit qui ne soit pas déjà dans votre dossier local, il n’y a donc rien à fusionner.',
+    nothingToKeep: '{agent} n’a rien changé, il n’y a donc rien à garder.',
     decided: 'Vous avez déjà tranché cette comparaison.',
     undecided: 'Choisissez d’abord un résultat ou rejetez-les tous.',
     discardFailed: 'Impossible de supprimer le worktree de {agent} : {message}',
@@ -131,7 +132,7 @@ export const orchestrator: Pick<Translation<'fr'>, KeysOf<'orchestrator'>> = {
     start: {
       agents: 'Comparer des agents',
       about:
-        'Confiez le même travail à 2 ou 3 agents, chacun dans son propre worktree. Vous choisissez un résultat, et Moly ne fusionne que celui-là.',
+        'Confiez le même travail à 2 ou 3 agents, chacun dans son propre worktree. Vous choisissez celui à garder.',
       text: 'Ce qu’il faut construire',
       textPlaceholder: 'Décrivez le travail. Chaque agent reçoit les mêmes mots.',
       choose: 'Agents (2 ou 3)',
@@ -194,11 +195,12 @@ export const orchestrator: Pick<Translation<'fr'>, KeysOf<'orchestrator'>> = {
       removed: 'Supprimé',
       merged: 'Fusionné',
       undone: 'Fusion annulée',
+      kept: 'Gardé',
       discarded: 'Écarté'
     },
     page: {
       intro:
-        'Les agents font le même travail, chacun dans son propre worktree. Lisez ce que chacun a fait, puis choisissez-en un. Moly ne fusionne que celui-là.',
+        'Les agents font le même travail, chacun dans son propre worktree. Lisez ce que chacun a fait, puis choisissez celui à garder.',
       rejectAll: 'Tout rejeter',
       workedFor: 'a travaillé {time}',
       account: 'avec {account}',
@@ -215,6 +217,7 @@ export const orchestrator: Pick<Translation<'fr'>, KeysOf<'orchestrator'>> = {
       deletedNote: 'Le worktree, sa branche et ses chats sont supprimés.',
       kept: 'Fusionné dans votre dossier local.',
       undoneNote: 'La fusion a été annulée. Le worktree et sa branche sont toujours là.',
+      goesOn: 'Continue comme un worktree ordinaire.',
       undo: 'Annuler cette fusion'
     },
     result: {
@@ -290,6 +293,8 @@ export const orchestrator: Pick<Translation<'fr'>, KeysOf<'orchestrator'>> = {
       merged: 'Le résultat de {agent} est fusionné dans votre dossier local.',
       mergedNote:
         'Les autres worktrees, leurs branches et leurs chats sont supprimés. Le compte rendu de chaque agent est gardé ici.',
+      asking: 'Demande à {agent} de continuer avec sa branche…',
+      kept: 'Vous avez gardé le résultat de {agent}.',
       undone: 'La fusion de {agent} a été annulée.',
       undoneNote:
         'Votre dossier local est revenu à son état d’avant. Le worktree de {agent} est toujours là ; les résultats supprimés ne reviennent pas.',
@@ -306,6 +311,20 @@ export const orchestrator: Pick<Translation<'fr'>, KeysOf<'orchestrator'>> = {
       refused: 'Si la fusion est refusée, rien n’est supprimé.',
       confirm: 'Fusionner le résultat de {agent}',
       busy: 'Fusion…'
+    },
+    keep: {
+      title: 'Garder le résultat de {agent} ?',
+      manual:
+        'Moly garde la branche {branch}. Rien n’est poussé ni fusionné ; c’est à vous de le faire.',
+      pr: 'Moly garde la branche {branch} et demande à {agent} de la pousser et d’ouvrir une pull request.',
+      'pr-auto':
+        'Moly garde la branche {branch} et demande à {agent} de la pousser, d’ouvrir une pull request et de la fusionner une fois ses vérifications réussies.',
+      direct:
+        'Moly garde la branche {branch} et demande à {agent} de la fusionner dans la branche principale du projet et de pousser celle-ci.',
+      deletes:
+        'Moly supprime le worktree, la branche et les chats de tous les autres agents ({agents}), fichiers sans commit compris. Ils ne reviennent pas.',
+      confirm: 'Garder le résultat de {agent}',
+      busy: 'Un instant…'
     },
     reject: {
       title: 'Rejeter tous les résultats ?',

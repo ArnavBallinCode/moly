@@ -11,7 +11,7 @@ import type { Settings } from '../../shared/types'
 import { messageOf } from '../../shared/errors'
 import { splitLines } from '../../shared/lines'
 import { t } from '../../renderer/src/strings/t'
-import { git, hasRemote } from '../git'
+import { git, hasRemote, taskBaseRef } from '../git'
 import { comparisonIn, type CompareDeps } from './deps'
 
 const TITLE_CHARS = 60
@@ -20,12 +20,19 @@ function titleOf({ title, text }: ComparisonInput): string {
   return title.trim() || splitLines(text.trim())[0].slice(0, TITLE_CHARS).trim()
 }
 
-async function baseCommitOf(d: CompareDeps, projectId: string): Promise<string> {
+async function startingPoint(
+  d: CompareDeps,
+  projectId: string
+): Promise<Pick<Comparison, 'baseCommit' | 'remote'>> {
   const { repoPath } = byId(d.store.get().projects, projectId, 'project')
   const env = await d.gitEnv(projectId)
-  if (await hasRemote(repoPath, env)) throw new Error(t('compare.notLocal'))
-  const base = await d.sessions.getTaskBase(projectId)
-  return (await git(repoPath, ['rev-parse', '--verify', `${base}^{commit}`], env)).trim()
+  const { baseRef, notice } = await taskBaseRef(repoPath, env, false)
+  if (notice) d.report(notice)
+  const commit = await git(repoPath, ['rev-parse', '--verify', `${baseRef}^{commit}`], env)
+  return {
+    baseCommit: commit.trim(),
+    ...((await hasRemote(repoPath, env)) && { remote: true })
+  }
 }
 
 function assertAllowed({ compare }: Settings, { agents, skillFlowId }: ComparisonInput): void {
@@ -41,7 +48,7 @@ export async function startComparison(d: CompareDeps, input: ComparisonInput): P
     projectId: input.projectId,
     title: titleOf(input),
     text: input.text,
-    baseCommit: await baseCommitOf(d, input.projectId),
+    ...(await startingPoint(d, input.projectId)),
     createdAt: new Date().toISOString(),
     skillFlowId: input.skillFlowId,
     members: input.agents.map((agent) => ({

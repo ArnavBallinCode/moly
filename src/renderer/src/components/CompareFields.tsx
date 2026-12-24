@@ -9,13 +9,10 @@ import { VendorPlate } from './VendorPlate'
 
 export function CompareSwitch({
   on,
-  refusal,
   disabled,
   onChange
 }: {
   on: boolean
-  // Why the project cannot compare agents.
-  refusal: string | null
   disabled: boolean
   onChange: (on: boolean) => void
 }): React.JSX.Element {
@@ -23,7 +20,7 @@ export function CompareSwitch({
     <div className="flex items-start gap-3 text-xs">
       <div className="min-w-0 flex-1">
         <b className="font-medium">{t('compare.start.agents')}</b>
-        <p className="mt-0.5 text-muted">{refusal ?? t('compare.start.about')}</p>
+        <p className="mt-0.5 text-muted">{t('compare.start.about')}</p>
       </div>
       <button
         type="button"
@@ -31,7 +28,7 @@ export function CompareSwitch({
         className="toggle shrink-0"
         aria-label={t('compare.start.agents')}
         aria-checked={on}
-        disabled={disabled || refusal !== null}
+        disabled={disabled}
         onClick={() => onChange(!on)}
       />
     </div>

@@ -232,7 +232,7 @@ export function mergePicked(
 ): Promise<LocalMergeBar> {
   return d.queue.run(taskId, async () => {
     const local = await mergeableTask(d, byId(d.store.get().tasks, taskId, 'task'))
-    if (!local) throw new Error(t('compare.notLocal'))
+    if (!local) throw new Error(t('localMerge.notOffered'))
     await mergeTask(d, local, lockMerge(d, taskId), sessionId)
     const task = byId(d.store.get().tasks, taskId, 'task')
     return barOf(d, sessionId, 'ask', await withFacts({ ...local, task }))

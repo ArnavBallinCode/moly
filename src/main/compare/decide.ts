@@ -1,32 +1,33 @@
 import { byId } from '../../shared/by-id'
-import { held, memberOf, pickable } from '../../shared/comparison'
+import { held, memberOf, memberSession, pickable, type PickResult } from '../../shared/comparison'
 import { messageOf } from '../../shared/errors'
 import { sessionWorking } from '../../shared/background'
 import { taskSessions } from '../../shared/sessions'
-import type { AgentKind, AppState, LocalMergeBar } from '../../shared/types'
-import { t } from '../../renderer/src/strings/t'
+import type { AgentKind, AppState } from '../../shared/types'
+import { t, tEnglish } from '../../renderer/src/strings/t'
 import { mergePicked } from '../finish/local-merge'
+import { defaultBranchOf, effectiveMergePolicy } from '../finish/merge-policy'
+import { hasRemote } from '../git'
 import { discardWorktreeAndBranch } from '../orchestrator/local-merge'
 import { comparisonIn, saveStep, type CompareDeps } from './deps'
 import { keepResults } from './results'
 
-export function pickComparison(
-  d: CompareDeps,
-  id: string,
-  agent: AgentKind
-): Promise<LocalMergeBar> {
+export function pickComparison(d: CompareDeps, id: string, agent: AgentKind): Promise<PickResult> {
   return d.queue.run(id, async () => {
     const state = d.store.get()
-    const { decision, members } = comparisonIn(state, id)
+    const { decision, members, projectId, remote } = comparisonIn(state, id)
     // A second click finds the first one's merge made.
     if (decision?.kind === 'pick' && decision.agent === agent) return { kind: 'merged' }
+    if (decision?.kind === 'keep' && decision.agent === agent) return { kind: 'kept' }
     if (decision) throw new Error(t('compare.decided'))
     const member = memberOf({ members }, agent)
     const { taskId, sessionId } = member
     if (!taskId || !sessionId || !pickable(state, member))
       throw new Error(t('compare.notReady', { agent: t(`vendor.${agent}`) }))
+    await assertSameRemote(d, id, projectId, remote === true)
     await d.tests.stop(id)
     await keepResults(d, id)
+    if (remote) return keepPicked(d, id, agent)
     await saveStep(d, id, (comparison) => {
       comparison.decision = { kind: 'pick', agent, step: 'merging' }
     })
@@ -42,6 +43,64 @@ export function pickComparison(
     await discardRest(d, id)
     return { kind: 'merged' }
   })
+}
+
+// The author agreed to a merge or to a branch that goes on, whichever the remote stood for.
+async function assertSameRemote(
+  d: CompareDeps,
+  id: string,
+  projectId: string,
+  remote: boolean
+): Promise<void> {
+  const { repoPath } = byId(d.store.get().projects, projectId, 'project')
+  const now = await hasRemote(repoPath, await d.gitEnv(projectId))
+  if (now === remote) return
+  await saveStep(d, id, (comparison) => {
+    if (now) comparison.remote = true
+    else delete comparison.remote
+  })
+  throw new Error(t('compare.remoteChanged'))
+}
+
+async function keepPicked(d: CompareDeps, id: string, agent: AgentKind): Promise<PickResult> {
+  const { changes } = memberOf(comparisonIn(d.store.get(), id), agent)
+  if (changes && changes.total.files === 0 && changes.uncommitted === 0) {
+    void d.tests.run(id)
+    throw new Error(t('compare.nothingToKeep', { agent: t(`vendor.${agent}`) }))
+  }
+  await saveStep(d, id, (comparison) => {
+    comparison.decision = { kind: 'keep', agent, step: 'discarding' }
+  })
+  await finishDecision(d, id)
+  return { kind: 'kept' }
+}
+
+// Its rules while compared told the agent to leave its branch alone. A quit between the prompt and
+// the save asks twice, which an agent that has already gone on can tell.
+async function askToGoOn(d: CompareDeps, id: string): Promise<void> {
+  const state = d.store.get()
+  const { decision, members } = comparisonIn(state, id)
+  if (decision?.kind !== 'keep' || decision.step !== 'asking') return
+  const member = memberOf({ members }, decision.agent)
+  const task = state.tasks.find(({ id }) => id === member.taskId)
+  const session = memberSession(state, member)
+  const policy = task && effectiveMergePolicy(state, task.id)
+  if (session && policy && policy !== 'manual')
+    await d.sessions.sendPrompt(
+      session.id,
+      [
+        tEnglish('mergeGuards.kept'),
+        tEnglish(`mergeGuards.${policy}`, { branch: defaultBranchOf(task.baseRef) })
+      ].join('\n')
+    )
+  await saveStep(d, id, (comparison) => {
+    if (comparison.decision) comparison.decision.step = 'done'
+  })
+}
+
+export async function finishDecision(d: CompareDeps, id: string): Promise<void> {
+  await discardRest(d, id)
+  await askToGoOn(d, id)
 }
 
 // Goes by the merge saved on the picked task, so an error after git's merge does not lose it.
@@ -65,7 +124,7 @@ export async function settlePick(d: CompareDeps, id: string): Promise<void> {
 export function rejectComparison(d: CompareDeps, id: string): Promise<void> {
   return d.queue.run(id, async () => {
     const { decision } = comparisonIn(d.store.get(), id)
-    if (decision?.kind === 'pick') throw new Error(t('compare.decided'))
+    if (decision && decision.kind !== 'reject') throw new Error(t('compare.decided'))
     if (!decision) {
       await d.tests.stop(id)
       await keepResults(d, id)
@@ -78,7 +137,7 @@ export function rejectComparison(d: CompareDeps, id: string): Promise<void> {
 }
 
 export function finishComparison(d: CompareDeps, id: string): Promise<void> {
-  return d.queue.run(id, () => discardRest(d, id))
+  return d.queue.run(id, () => finishDecision(d, id))
 }
 
 export function removeComparison(d: CompareDeps, id: string): Promise<void> {
@@ -93,7 +152,7 @@ export function removeComparison(d: CompareDeps, id: string): Promise<void> {
 
 // Deletes every task the comparison still holds, which leaves a picked one. One that fails does not
 // keep the others, and trying again goes on with what is left.
-export async function discardRest(d: CompareDeps, id: string): Promise<void> {
+async function discardRest(d: CompareDeps, id: string): Promise<void> {
   const state = d.store.get()
   const { decision, members } = comparisonIn(state, id)
   if (decision?.step !== 'discarding') return
@@ -109,8 +168,9 @@ export async function discardRest(d: CompareDeps, id: string): Promise<void> {
     }
   }
   if (failed.length > 0) throw new Error(failed.join('\n'))
-  await saveStep(d, id, (comparison) => {
-    if (comparison.decision) comparison.decision.step = 'done'
+  await saveStep(d, id, ({ decision }) => {
+    if (decision?.kind === 'keep') decision.step = 'asking'
+    else if (decision) decision.step = 'done'
   })
 }
 

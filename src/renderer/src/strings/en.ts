@@ -1285,6 +1285,7 @@ export const en = {
       'Commit on your branch and stop once the work is done and verified. Do not push, open a pull request or merge; Moly brings the work into the local folder.',
     compared:
       'Commit all of your work on your branch and stop once it is done and verified. Do not push, open a pull request or merge; the human decides whether Moly merges it.',
+    kept: 'The author compared your work with that of other agents and kept yours. Commit what is not committed yet. You may now go beyond your branch, as follows.',
     comparedReport:
       'End your last message with two short sections in plain words, for someone who does not read code. Under the heading "## What changed", list what a person using the project will notice. Under the heading "## Left open", list what is missing, untested or unsure, or write "Nothing".',
     worktree: 'You work in a git worktree on the branch {branch}.',
@@ -1407,12 +1408,13 @@ export const en = {
     taskTitle: '{title} · {agent}',
     held: 'This work is still being compared. Pick a result or reject them all first.',
     discarding: 'This worktree is being deleted',
-    notLocal:
-      'This project has a remote, so Moly cannot merge the result you pick into the local folder. Compare agents works only in projects without one.',
+    remoteChanged:
+      'This project’s remote was added or removed since the agents started, so a pick now does something else. Pick again to see what.',
     notCompared: '{agent} is not part of this comparison.',
     notReady: '{agent} has no result to use yet.',
     nothingToMerge:
       '{agent} committed nothing that your local folder does not have, so there is nothing to merge.',
+    nothingToKeep: '{agent} changed nothing, so there is nothing to keep.',
     decided: 'You have already decided this comparison.',
     undecided: 'Pick a result or reject them all first.',
     discardFailed: 'Could not delete the worktree of {agent}: {message}',
@@ -1426,7 +1428,7 @@ export const en = {
     start: {
       agents: 'Compare agents',
       about:
-        'Give 2 or 3 agents the same work, each in its own worktree. You pick one result, and Moly merges only that one.',
+        'Give 2 or 3 agents the same work, each in its own worktree. You pick the one to keep.',
       text: 'What to build',
       textPlaceholder: 'Describe the work. Every agent gets the same words.',
       choose: 'Agents (2 or 3)',
@@ -1487,11 +1489,12 @@ export const en = {
       removed: 'Deleted',
       merged: 'Merged',
       undone: 'Merge undone',
+      kept: 'Kept',
       discarded: 'Discarded'
     },
     page: {
       intro:
-        'The agents do the same work, each in its own worktree. Read what each one did, then pick one. Moly merges only that one.',
+        'The agents do the same work, each in its own worktree. Read what each one did, then pick the one to keep.',
       rejectAll: 'Reject all',
       workedFor: 'worked for {time}',
       account: 'on {account}',
@@ -1507,6 +1510,7 @@ export const en = {
       deletedNote: 'The worktree, its branch and its chats are deleted.',
       kept: 'Merged into your local folder.',
       undoneNote: 'The merge was undone. The worktree and its branch are still here.',
+      goesOn: 'Goes on as an ordinary worktree.',
       undo: 'Undo this merge'
     },
     result: {
@@ -1579,6 +1583,8 @@ export const en = {
       merged: 'The result of {agent} is merged into your local folder.',
       mergedNote:
         'The other worktrees, their branches and their chats are deleted. What each agent reported is kept here.',
+      asking: 'Asking {agent} to go on with its branch…',
+      kept: 'You kept the result of {agent}.',
       undone: 'The merge of {agent} was undone.',
       undoneNote:
         'Your local folder is back as it was before. The worktree of {agent} is still here; the deleted results do not come back.',
@@ -1595,6 +1601,19 @@ export const en = {
       refused: 'If the merge is refused, nothing is deleted.',
       confirm: 'Merge the result of {agent}',
       busy: 'Merging…'
+    },
+    keep: {
+      title: 'Keep the result of {agent}?',
+      manual: 'Moly keeps the branch {branch}. Nothing is pushed or merged; that is up to you.',
+      pr: 'Moly keeps the branch {branch} and asks {agent} to push it and open a pull request.',
+      'pr-auto':
+        'Moly keeps the branch {branch} and asks {agent} to push it, open a pull request and merge it once its checks pass.',
+      direct:
+        'Moly keeps the branch {branch} and asks {agent} to merge it into the project’s main branch and push that.',
+      deletes:
+        'Moly deletes the worktree, branch and chats of every other agent ({agents}), uncommitted files included. They do not come back.',
+      confirm: 'Keep the result of {agent}',
+      busy: 'Keeping…'
     },
     reject: {
       title: 'Reject every result?',

@@ -27,6 +27,14 @@ function toldBy({ decision }: Comparison): Told | null {
       note: t('compare.banner.rejectedNote')
     }
   const agent = agentName(decision.agent)
+  if (decision.kind === 'keep')
+    return decision.step === 'asking'
+      ? { glyph: 'running', title: t('compare.banner.asking', { agent }) }
+      : {
+          glyph: 'done',
+          title: t('compare.banner.kept', { agent }),
+          note: t('compare.banner.mergedNote')
+        }
   return decision.undone
     ? {
         glyph: 'idle',
@@ -48,6 +56,7 @@ export function CompareBanner({
   const [error, setError] = useState<string | null>(null)
   const told = toldBy(comparison)
   if (!told) return null
+  const step = comparison.decision?.step
   const finish = (): void => {
     setError(null)
     window.moly
@@ -66,9 +75,9 @@ export function CompareBanner({
           </p>
         )}
       </div>
-      {comparison.decision?.step === 'discarding' && (
+      {(step === 'discarding' || step === 'asking') && (
         <button type="button" className="btn shrink-0" onClick={finish}>
-          {t('compare.banner.finish')}
+          {t(step === 'asking' ? 'compare.refused.retry' : 'compare.banner.finish')}
         </button>
       )}
     </section>

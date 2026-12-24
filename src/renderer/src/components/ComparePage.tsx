@@ -7,7 +7,7 @@ import { errorMessage } from '../format'
 import { t } from '../strings/t'
 import { CompareBanner } from './CompareBanner'
 import { CompareColumn } from './CompareColumn'
-import { PickDialog, RejectDialog, UndoDialog } from './CompareDialogs'
+import { KeepDialog, PickDialog, RejectDialog, UndoDialog } from './CompareDialogs'
 import { CompareRefusal, type Refusal } from './CompareRefusal'
 import { CompareSuggestion } from './CompareSuggestion'
 
@@ -28,6 +28,7 @@ export function ComparePage({
   const [busy, setBusy] = useState(false)
   const { id, title, members, decision } = comparison
   const phase = comparisonPhase(state, comparison)
+  const Confirm = comparison.remote ? KeepDialog : PickDialog
   const suggestion = suggestionOf(state, comparison)
   const close = (): void => setAsked(null)
   useEffect(() => {
@@ -37,8 +38,8 @@ export function ComparePage({
   }, [id])
   const pick = async (agent: AgentKind): Promise<void> => {
     setRefusal(null)
-    const bar = await window.moly.pickComparison(id, agent)
-    if (bar.kind !== 'merged') setRefusal({ agent, bar })
+    const result = await window.moly.pickComparison(id, agent)
+    if (result.kind !== 'merged' && result.kind !== 'kept') setRefusal({ agent, bar: result })
   }
   const retry = (agent: AgentKind): void => {
     setBusy(true)
@@ -92,7 +93,7 @@ export function ComparePage({
         </div>
       </div>
       {asked?.kind === 'pick' && (
-        <PickDialog
+        <Confirm
           state={state}
           comparison={comparison}
           agent={asked.agent}

@@ -10,7 +10,13 @@ import {
 import type { AppState } from '../../../shared/types'
 import { agentName } from '../format'
 import { selectTask, tryOut } from '../store'
-import { t } from '../strings/t'
+import { t, type StringKey } from '../strings/t'
+
+const PICKED_NOTE: Partial<Record<MemberWord, StringKey>> = {
+  merged: 'compare.page.kept',
+  undone: 'compare.page.undoneNote',
+  kept: 'compare.page.goesOn'
+}
 
 export function CompareActions({
   state,
@@ -68,12 +74,11 @@ export function CompareActions({
         </button>
       </Bar>
     )
-  if (word !== 'merged' && word !== 'undone') return null
+  const note = PICKED_NOTE[word]
+  if (!note) return null
   return (
     <Bar>
-      <span className="text-xs text-muted">
-        {t(word === 'merged' ? 'compare.page.kept' : 'compare.page.undoneNote')}
-      </span>
+      <span className="text-xs text-muted">{t(note)}</span>
       {openers}
       {word === 'merged' && (
         <button

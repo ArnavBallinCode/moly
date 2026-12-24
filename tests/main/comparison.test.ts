@@ -68,6 +68,7 @@ describe('what a comparison holds', () => {
     expect(decided({ kind: 'pick', agent: 'claude', step: 'merging' })).toEqual([true, true])
     expect(decided({ kind: 'pick', agent: 'claude', step: 'discarding' })).toEqual([false, true])
     expect(decided({ kind: 'pick', agent: 'claude', step: 'done' })).toEqual([false, true])
+    expect(decided({ kind: 'keep', agent: 'claude', step: 'discarding' })).toEqual([false, true])
     expect(decided({ kind: 'reject', step: 'discarding' })).toEqual([true, true])
   })
 })

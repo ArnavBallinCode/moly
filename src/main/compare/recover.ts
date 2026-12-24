@@ -6,7 +6,7 @@ import { t } from '../../renderer/src/strings/t'
 import { record } from '../finish/local-merge'
 import { defaultBranchOf } from '../finish/merge-policy'
 import { branchTip, git } from '../git'
-import { discardRest, settlePick } from './decide'
+import { finishDecision, settlePick } from './decide'
 import { comparisonIn, type CompareDeps } from './deps'
 import { refreshComparison } from './results'
 import { sendTexts } from './start'
@@ -31,7 +31,7 @@ async function recover(d: CompareDeps, id: string): Promise<void> {
     await findMerge(d, id)
     await settlePick(d, id)
   }
-  await discardRest(d, id)
+  await finishDecision(d, id)
 }
 
 async function restart(d: CompareDeps, id: string): Promise<void> {
