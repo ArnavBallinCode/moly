@@ -94,7 +94,10 @@ export function NewTaskDialog(props: { state: AppState } & NewTaskRequest): Reac
       chosenFlow
     )
   const presetsPending = !loadedSkills.value && !loadedSkills.error
-  const blocked = comparing ? startBlock(compared, presets?.value ?? null, compareSettings) : null
+  const anyPreset = presets?.choices.some(({ value }) => value !== null) ?? false
+  const blocked = comparing
+    ? startBlock(compared, presets?.value ?? null, compareSettings, anyPreset)
+    : null
   const preset = presets?.choices.find((choice) => choice.value === presets.value)
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleRef = useRef<HTMLInputElement>(null)

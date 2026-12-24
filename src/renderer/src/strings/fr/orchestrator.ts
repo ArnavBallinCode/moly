@@ -126,6 +126,8 @@ export const orchestrator: Pick<Translation<'fr'>, KeysOf<'orchestrator'>> = {
       'Votre limite est de {limit} comptes par comparaison. Laissez un agent de côté, ou augmentez-la dans Réglages › Comparer des agents.',
     needsPreset:
       'Vos réglages demandent un préréglage de revue. Choisissez-en un, ou changez cela dans Réglages › Comparer des agents.',
+    noPresets:
+      'Vos réglages demandent un préréglage de revue, et il n’y en a pas encore. Créez-en un dans Skill Manager, ou changez cela dans Réglages › Comparer des agents.',
     start: {
       agents: 'Comparer des agents',
       about:
@@ -161,6 +163,8 @@ export const orchestrator: Pick<Translation<'fr'>, KeysOf<'orchestrator'>> = {
       needsPreset: 'Toujours utiliser un préréglage de revue',
       needsPresetLine:
         'Une comparaison ne démarre qu’avec un préréglage de revue, pour que chaque résultat montre ce que les vérifications ont trouvé.',
+      noPresets:
+        'Il n’y a pas encore de préréglage de revue. Créez-en d’abord un dans Skill Manager.',
       usage: 'Utilisation',
       maxAccounts: 'Comptes qu’elle peut utiliser',
       maxAccountsLine:

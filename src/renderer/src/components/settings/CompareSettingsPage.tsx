@@ -5,7 +5,8 @@ import {
   AGENT_KINDS,
   type AgentKind,
   type AppState,
-  type CompareSettings
+  type CompareSettings,
+  type SkillFlow
 } from '../../../../shared/types'
 import type { Choice } from '../../choice'
 import { agentName } from '../../format'
@@ -28,6 +29,8 @@ export function CompareSettingsPage({ state }: { state: AppState }): React.JSX.E
   const limits = useMoly((store) => store.limits)
   const busy = accountLoginBusy(useMoly((store) => store.accountLogin))
   const vendors = new Set(boardAccounts(state, limits).map(({ vendor }) => vendor))
+  const loaded = useLoaded(() => window.moly.readSkills(), [], 'skillFlows.loadFailed')
+  const flows = loaded.value && flowsOfKind(loaded.value.skillFlows, 'code')
   return (
     <Page title={t('compare.settings.title')}>
       <RowGroup lead={t('compare.settings.lead')}>
@@ -37,17 +40,30 @@ export function CompareSettingsPage({ state }: { state: AppState }): React.JSX.E
         />
       </RowGroup>
       <RowGroup title={t('compare.settings.checks')}>
-        <Row name={t('compare.settings.needsPreset')} line={t('compare.settings.needsPresetLine')}>
+        <Row
+          name={t('compare.settings.needsPreset')}
+          line={
+            <>
+              {t('compare.settings.needsPresetLine')}
+              {flows?.length === 0 && (
+                <span role="status" className="block text-[var(--st-wait-ink)]">
+                  {t('compare.settings.noPresets')}
+                </span>
+              )}
+            </>
+          }
+        >
           <button
             type="button"
             role="switch"
             className="toggle"
             aria-label={t('compare.settings.needsPreset')}
             aria-checked={compare.needsPreset}
+            disabled={!compare.needsPreset && !flows?.length}
             onClick={() => save({ needsPreset: !compare.needsPreset })}
           />
         </Row>
-        <DefaultPreset id={compare.skillFlowId} />
+        <DefaultPreset id={compare.skillFlowId} flows={flows} error={loaded.error} />
       </RowGroup>
       <RowGroup title={t('compare.settings.usage')}>
         <Row name={t('compare.settings.maxAccounts')} line={t('compare.settings.maxAccountsLine')}>
@@ -124,9 +140,16 @@ function DefaultAgents({
   )
 }
 
-function DefaultPreset({ id }: { id: string | null }): React.JSX.Element {
-  const loaded = useLoaded(() => window.moly.readSkills(), [], 'skillFlows.loadFailed')
-  const flows = loaded.value && flowsOfKind(loaded.value.skillFlows, 'code')
+function DefaultPreset({
+  id,
+  flows,
+  error
+}: {
+  id: string | null
+  // Null until they are read.
+  flows: SkillFlow[] | null
+  error: string | null
+}): React.JSX.Element {
   const gone = flows !== null && id !== null && !flows.some((flow) => flow.id === id)
   const choices: Choice<string | null>[] = [
     { value: null, label: t('skillFlows.none'), line: null },
@@ -142,7 +165,7 @@ function DefaultPreset({ id }: { id: string | null }): React.JSX.Element {
       line={
         <>
           {t('compare.settings.presetLine')}
-          <FlowWarning text={loaded.error ?? (gone ? t('compare.settings.presetGone') : null)} />
+          <FlowWarning text={error ?? (gone ? t('compare.settings.presetGone') : null)} />
         </>
       }
     >

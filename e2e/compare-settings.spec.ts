@@ -129,6 +129,37 @@ test('a required review preset blocks a start without one, and the default prese
   }
 })
 
+test('a preset can be required only once there is one, and a requirement left without any can be turned off', async () => {
+  let launched = await launchWithAgents(['claude', 'codex'])
+  try {
+    await addProject(launched.page)
+    let settings = await openCompareSettings(launched.page)
+    const required = (): Locator =>
+      settings.getByRole('switch', { name: t('compare.settings.needsPreset') })
+    await expect(settings).toContainText(t('compare.settings.noPresets'))
+    await expect(required()).toBeDisabled()
+
+    await launched.page.evaluate(() =>
+      window.moly.updateSettings({ compare: { needsPreset: true } })
+    )
+    launched = await reopen(launched)
+    const { page } = launched
+    let dialog = await openCompareDialog(page)
+    await expect(dialog.getByRole('status')).toHaveText(t('compare.noPresets'))
+    await expect(startButton(dialog, 2)).toBeDisabled()
+    await dialog.getByRole('button', { name: t('common.cancel') }).click()
+
+    settings = await openCompareSettings(page)
+    await required().click()
+    await expect(required()).not.toBeChecked()
+    await page.getByRole('button', { name: t('settings.close') }).click()
+    dialog = await openCompareDialog(page)
+    await expect(startButton(dialog, 2)).toBeEnabled()
+  } finally {
+    await close(launched)
+  }
+})
+
 test('default agents and a preset removed since are said, and the rest still starts', async () => {
   const launched = await launchWithAgents(['claude', 'codex'], (state) => {
     state.settings.compare.skillFlowId = 'removed'

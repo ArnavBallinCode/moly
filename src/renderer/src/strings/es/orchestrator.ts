@@ -123,6 +123,8 @@ export const orchestrator: Pick<Translation<'es'>, KeysOf<'orchestrator'>> = {
       'Tu límite es de {limit} cuentas por comparación. Deja fuera a un agente o súbelo en Ajustes › Comparar agentes.',
     needsPreset:
       'Tus ajustes piden un preajuste de revisión. Elige uno o cámbialo en Ajustes › Comparar agentes.',
+    noPresets:
+      'Tus ajustes piden un preajuste de revisión y todavía no hay ninguno. Crea uno en Skill Manager o cámbialo en Ajustes › Comparar agentes.',
     start: {
       agents: 'Comparar agentes',
       about:
@@ -157,6 +159,7 @@ export const orchestrator: Pick<Translation<'es'>, KeysOf<'orchestrator'>> = {
       needsPreset: 'Usar siempre un preajuste de revisión',
       needsPresetLine:
         'Una comparación solo empieza con un preajuste de revisión, así cada resultado muestra qué encontraron las verificaciones.',
+      noPresets: 'Todavía no hay preajustes de revisión. Crea primero uno en Skill Manager.',
       usage: 'Uso',
       maxAccounts: 'Cuentas que puede usar',
       maxAccountsLine:

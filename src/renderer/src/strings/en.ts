@@ -1421,6 +1421,8 @@ export const en = {
       'Your limit is {limit} accounts for a comparison. Leave an agent out, or raise it in Settings › Compare agents.',
     needsPreset:
       'Your settings ask for a review preset. Pick one, or change that in Settings › Compare agents.',
+    noPresets:
+      'Your settings ask for a review preset, and there are none yet. Create one in the Skill Manager, or change that in Settings › Compare agents.',
     start: {
       agents: 'Compare agents',
       about:
@@ -1455,6 +1457,7 @@ export const en = {
       needsPreset: 'Always use a review preset',
       needsPresetLine:
         'A comparison starts only with a review preset, so each result shows what the checks found.',
+      noPresets: 'There are no review presets yet. Create one in the Skill Manager first.',
       usage: 'Usage',
       maxAccounts: 'Accounts it may use',
       maxAccountsLine:

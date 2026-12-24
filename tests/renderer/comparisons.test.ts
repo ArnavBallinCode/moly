@@ -180,10 +180,11 @@ describe('the settings a comparison starts from', () => {
       AGENT_KINDS.slice(0, count).map((agent) => ({ agent, accountId: agent }))
     const free = { needsPreset: false, maxAccounts: 2 as const }
     const strict = { needsPreset: true, maxAccounts: 3 as const }
-    expect(startBlock(agents(1), null, free)).toBe(t('compare.start.pickMore'))
-    expect(startBlock(agents(3), null, free)).toBe(t('compare.overLimit', { limit: 2 }))
-    expect(startBlock(agents(2), null, free)).toBeNull()
-    expect(startBlock(agents(3), null, strict)).toBe(t('compare.needsPreset'))
-    expect(startBlock(agents(3), 'review', strict)).toBeNull()
+    expect(startBlock(agents(1), null, free, true)).toBe(t('compare.start.pickMore'))
+    expect(startBlock(agents(3), null, free, true)).toBe(t('compare.overLimit', { limit: 2 }))
+    expect(startBlock(agents(2), null, free, true)).toBeNull()
+    expect(startBlock(agents(3), null, strict, true)).toBe(t('compare.needsPreset'))
+    expect(startBlock(agents(3), null, strict, false)).toBe(t('compare.noPresets'))
+    expect(startBlock(agents(3), 'review', strict, true)).toBeNull()
   })
 })

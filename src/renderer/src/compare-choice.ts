@@ -85,9 +85,11 @@ export function firstLeftOut(
 export function startBlock(
   chosen: readonly ComparedAgent[],
   skillFlowId: string | null,
-  { needsPreset, maxAccounts }: Pick<CompareSettings, 'needsPreset' | 'maxAccounts'>
+  { needsPreset, maxAccounts }: Pick<CompareSettings, 'needsPreset' | 'maxAccounts'>,
+  anyPreset: boolean
 ): string | null {
   if (chosen.length < MIN_COMPARED) return t('compare.start.pickMore')
   if (chosen.length > maxAccounts) return t('compare.overLimit', { limit: maxAccounts })
-  return needsPreset && skillFlowId === null ? t('compare.needsPreset') : null
+  if (!needsPreset || skillFlowId !== null) return null
+  return t(anyPreset ? 'compare.needsPreset' : 'compare.noPresets')
 }
