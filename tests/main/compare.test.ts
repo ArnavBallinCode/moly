@@ -48,6 +48,7 @@ let repo: string
 let env: NodeJS.ProcessEnv
 let state: AppState
 let d: CompareDeps
+let compareTests: CompareTests
 let base: string
 const sent: [string, string][] = []
 const refuseStart = new Set<AgentKind>()
@@ -193,6 +194,17 @@ beforeEach(async () => {
   }
   runTests.mockResolvedValue({ passed: true, code: 0, output: '' })
   const common = { store, gitEnv: async () => env, report }
+  compareTests = new CompareTests({
+    ...common,
+    runTests,
+    testEnv: async () => env,
+    commandShell: async () => ({ platform: 'mac', bash: null }),
+    heavyWork: {
+      enter: async () => ({ admitted: true, release: () => undefined }),
+      whenRoom: () => () => undefined,
+      share: () => 2
+    }
+  })
   d = {
     store,
     sessions,
@@ -205,17 +217,7 @@ beforeEach(async () => {
       report,
       queue: new KeyedQueue()
     },
-    tests: new CompareTests({
-      ...common,
-      runTests,
-      testEnv: async () => env,
-      commandShell: async () => ({ platform: 'mac', bash: null }),
-      heavyWork: {
-        enter: async () => ({ admitted: true, release: () => undefined }),
-        whenRoom: () => () => undefined,
-        share: () => 2
-      }
-    }),
+    tests: compareTests,
     startOptions: ({ accountId, skillFlowId }) => ({ accountId, skillFlowId }),
     dropLimitWait: vi.fn(),
     gitEnv: async () => env,
@@ -225,7 +227,9 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  await rm(root, { recursive: true, force: true })
+  await compareTests.dispose()
+  // Windows keeps a folder while a git started in it still runs.
+  await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
 })
 
 describe('starting a comparison', () => {
