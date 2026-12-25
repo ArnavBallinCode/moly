@@ -1,5 +1,10 @@
 import { Fragment } from 'react'
-import { memberSession, type Comparison, type ComparisonMember } from '../../../shared/comparison'
+import {
+  memberSession,
+  memberState,
+  type Comparison,
+  type ComparisonMember
+} from '../../../shared/comparison'
 import { reportOf } from '../../../shared/comparison-report'
 import {
   currentTests,
@@ -72,6 +77,7 @@ export function CompareColumn({
     runs: toRun
   })
   const gone = word === 'discarded' || word === 'removed'
+  const working = !decision && ['starting', 'running'].includes(memberState(state, member))
   return (
     <article
       aria-label={name}
@@ -121,13 +127,15 @@ export function CompareColumn({
         ) : (
           taskId && <p className="text-muted">{t('compare.page.notDone', { agent: name })}</p>
         )}
-        {member.changes && <CompareFiles changes={member.changes} />}
-        {member.ended && member.changes && (
-          <CompareChecks
-            preset={preset}
-            {...checks}
-            onRunTests={toRun && tests && !testsSettled(member) ? onRunTests : null}
-          />
+        {!working && member.changes && (
+          <>
+            <CompareFiles changes={member.changes} />
+            <CompareChecks
+              preset={preset}
+              {...checks}
+              onRunTests={toRun && tests && !testsSettled(member) ? onRunTests : null}
+            />
+          </>
         )}
         {report && <ReportedOpen name={name} open={report.open} />}
       </div>

@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { plural, t } from '../src/renderer/src/strings/t'
 import { fixtureGitEnv, runGit } from '../tests/fixtures/git'
 import {
@@ -27,6 +27,8 @@ const BUILD = `
 case "$(git branch --show-current)" in
   *claude)
     printf 'a\\nb\\nc\\n' > tags.txt; echo more >> README.md
+    mkdir -p src/renderer/src/components/settings
+    echo x > src/renderer/src/components/settings/NotificationSettingsPage.tsx
     printf '\\n## What changed\\n- Notes have tags\\n\\n## Left open\\nNothing\\n\\n## End\\n' ;;
   *codex)
     echo x > tags.txt; echo x > broken
@@ -43,6 +45,17 @@ console.log(broken ? '      Tests  1 failed | 2 passed (3)' : '      Tests  3 pa
 process.exit(broken ? 1 : 0)
 `
 
+// The results and lines of theirs that reach past the right edge of what holds them.
+const cutOff = (page: Page): Promise<string[]> =>
+  page.getByRole('main').evaluate((main) =>
+    [...main.querySelectorAll('article, article li')]
+      .filter((part) => {
+        const holder = part.parentElement?.closest('article') ?? main
+        return part.getBoundingClientRect().right > holder.getBoundingClientRect().right
+      })
+      .map((part) => part.textContent ?? '')
+  )
+
 async function addTests(launched: Launched): Promise<void> {
   await commitInFolder(launched, 'build.sh', BUILD)
   await commitInFolder(launched, 'check.mjs', CHECK)
@@ -54,7 +67,7 @@ test('each result shows its own words, the files git counts and the tests that r
   const env = fixtureGitEnv(launched.dir)
   let current = launched
   try {
-    const { page, repo } = launched
+    const { app, page, repo } = launched
     await addTests(launched)
     await compare(page, 'SH sh build.sh')
     await expectReady(page)
@@ -63,7 +76,7 @@ test('each result shows its own words, the files git counts and the tests that r
     await expect(claude).toContainText(plural('compare.result.testsPassed', 3), TURN)
     await expect(claude).toContainText('Notes have tags')
     await expect(claude).toContainText('Nothing')
-    await expect(claude).toContainText(plural('compare.result.files', 2))
+    await expect(claude).toContainText(plural('compare.result.files', 3))
     const codex = columnOf(page, 'codex')
     await expect(codex).toContainText(
       t('compare.result.testsFailed', { failed: 1, total: 3 }),
@@ -78,6 +91,10 @@ test('each result shows its own words, the files git counts and the tests that r
       TURN
     )
     await expect(claude.getByText(t('compare.result.suggested'))).toBeVisible()
+
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(960, 600))
+    await expect.poll(() => page.evaluate(() => innerWidth)).toBe(960)
+    expect(await cutOff(page)).toEqual([])
 
     const { baseCommit, members } = await comparisonOn(page)
     for (const { agent, changes } of members)
@@ -100,7 +117,7 @@ test('each result shows its own words, the files git counts and the tests that r
     await expect(columnOf(current.page, 'codex')).toContainText(
       t('compare.result.testsFailed', { failed: 1, total: 3 })
     )
-    await expect(columnOf(current.page, 'claude')).toContainText(plural('compare.result.files', 2))
+    await expect(columnOf(current.page, 'claude')).toContainText(plural('compare.result.files', 3))
   } finally {
     await close(current)
   }

@@ -1,5 +1,6 @@
 import { byId } from '../../shared/by-id'
 import {
+  comparisonOf,
   comparisonPhase,
   type ComparisonMember,
   type MemberChanges,
@@ -49,10 +50,14 @@ export class CompareTests {
   private readonly runs = new Map<string, Run>()
   private readonly queue = new KeyedQueue()
   private active: { id: string; ended: Promise<void> } | null = null
+  // Tasks whose worktrees are being deleted.
+  private readonly leaving = new Set<string>()
+  private disposed = false
 
   constructor(private readonly d: CompareTestsDeps) {}
 
   async run(id: string): Promise<void> {
+    if (this.disposed) return
     const going = this.runs.get(id)
     if (going) {
       going.again = true
@@ -85,7 +90,23 @@ export class CompareTests {
     if (this.active?.id === id) await this.active.ended
   }
 
+  // Around work that deletes the worktrees of these tasks. The tests of the results compared with them
+  // stop for it too, and start again after it.
+  async keepOutOf(taskIds: readonly string[], work: () => Promise<void>): Promise<void> {
+    const state = this.d.store.get()
+    const ids = new Set(taskIds.flatMap((taskId) => comparisonOf(state, taskId)?.id ?? []))
+    for (const taskId of taskIds) this.leaving.add(taskId)
+    try {
+      await Promise.all([...ids].map((id) => this.stop(id)))
+      await work()
+    } finally {
+      for (const taskId of taskIds) this.leaving.delete(taskId)
+      for (const id of ids) void this.run(id)
+    }
+  }
+
   async dispose(): Promise<void> {
+    this.disposed = true
     await Promise.all([...this.runs.keys()].map((id) => this.stop(id)))
   }
 
@@ -122,6 +143,7 @@ export class CompareTests {
     return comparison.members.find(
       (member) =>
         testable(state, member) &&
+        !this.leaving.has(member.taskId ?? '') &&
         !testsSettled(member) &&
         !seen.has(`${member.changes?.commit}${member.taskId}`)
     )
@@ -159,7 +181,8 @@ export class CompareTests {
           env: await this.d.testEnv(),
           signal,
           onLine: (line) => reader.push(`${line}\n`),
-          lowPriority: true
+          lowPriority: true,
+          untilStopped: true
         })
         if (run.code === null) return { result: 'none', why: 'timedOut' }
         if (isMissingCommand(run)) return { result: 'none', why: 'dependencies' }
@@ -195,10 +218,15 @@ export class CompareTests {
   }
 }
 
+// The tests write this output themselves, and a count the state file does not take would keep Moly
+// from starting.
 function countsOf(reader: TestOutputReader): { passed?: number; failed?: number } {
   reader.end()
   const { counts } = reader.reading()
-  return counts ? { passed: counts.passed, failed: counts.failed } : {}
+  if (!counts) return {}
+  const { passed, failed } = counts
+  const readable = [passed, failed].every((count) => Number.isSafeInteger(count) && count >= 0)
+  return readable ? { passed, failed } : {}
 }
 
 // The project's whole suite; none when it has none of its own.

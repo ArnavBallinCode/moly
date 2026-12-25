@@ -67,7 +67,9 @@ test('the settings are kept, a comparison starts from them, and the account limi
       ).toContainText(`${agent} work`)
     await agentBox(settings, 'codex').click()
     await expect(agentBox(settings, 'codex')).not.toBeChecked()
+    await expect(agentBox(settings, 'codex').locator('.lucide-check')).toHaveCount(0)
     await expect(agentBox(settings, 'claude')).toBeDisabled()
+    await expect(agentBox(settings, 'claude').locator('.lucide-check')).toBeVisible()
     await maxAccounts(settings, '2').click()
     await expect(maxAccounts(settings, '2')).toHaveAttribute('aria-pressed', 'true')
 

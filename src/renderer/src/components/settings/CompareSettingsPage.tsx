@@ -15,6 +15,7 @@ import { accountLoginBusy, openSettings, openSkillsPage, run, useMoly } from '..
 import { t } from '../../strings/t'
 import { AccountRows } from '../AccountRows'
 import { AgentLogo } from '../AgentLogo'
+import { CheckMark } from '../CheckMark'
 import { ChoiceMenu } from '../ChoiceMenu'
 import { FlowWarning } from '../FlowWarning'
 import { Page } from '../Page'
@@ -132,6 +133,7 @@ function DefaultAgents({
             >
               <AgentLogo agent={agent} decorative />
               {agentName(agent)}
+              <CheckMark checked={on} />
             </button>
           )
         })}

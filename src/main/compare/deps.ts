@@ -15,7 +15,7 @@ export interface CompareDeps {
   dropLimitWait: (sessionId: string) => void
   gitEnv: (projectId: string) => Promise<NodeJS.ProcessEnv>
   report: (message: string) => void
-  tests: Pick<CompareTests, 'run' | 'stop'>
+  tests: Pick<CompareTests, 'run' | 'stop' | 'keepOutOf'>
   // By comparison: starting, deciding and recovering wait for one another.
   queue: KeyedQueue
 }

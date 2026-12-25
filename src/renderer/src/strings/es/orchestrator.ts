@@ -129,7 +129,7 @@ export const orchestrator: Pick<Translation<'es'>, KeysOf<'orchestrator'>> = {
     start: {
       agents: 'Comparar agentes',
       about:
-        'Encarga el mismo trabajo a 2 o 3 agentes, cada uno en su propio worktree. Tú eliges cuál conservar.',
+        'Encarga el mismo trabajo a 2 o 3 agentes, cada uno en su propio worktree. Moly ejecuta las pruebas del proyecto en cada resultado y tú eliges cuál conservar.',
       text: 'Qué construir',
       textPlaceholder: 'Describe el trabajo. Todos los agentes reciben las mismas palabras.',
       choose: 'Agentes (2 o 3)',

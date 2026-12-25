@@ -3,12 +3,13 @@ import { held, memberOf, memberSession, pickable, type PickResult } from '../../
 import { messageOf } from '../../shared/errors'
 import { sessionWorking } from '../../shared/background'
 import { taskSessions } from '../../shared/sessions'
-import type { AgentKind, AppState } from '../../shared/types'
+import type { AgentKind, AppState, LocalMergeBar } from '../../shared/types'
 import { t, tEnglish } from '../../renderer/src/strings/t'
 import { mergePicked } from '../finish/local-merge'
 import { defaultBranchOf, effectiveMergePolicy } from '../finish/merge-policy'
 import { hasRemote } from '../git'
 import { discardWorktreeAndBranch } from '../orchestrator/local-merge'
+import { readChanges } from './changes'
 import { comparisonIn, saveStep, type CompareDeps } from './deps'
 import { keepResults } from './results'
 import { resumePick, settlePick } from './settle'
@@ -25,27 +26,22 @@ export function pickComparison(d: CompareDeps, id: string, agent: AgentKind): Pr
     }
     if (decision) throw new Error(t('compare.decided'))
     const member = memberOf({ members }, agent)
-    const { taskId, sessionId } = member
+    const { taskId } = member
+    // An archived chat still names the work it did.
+    const sessionId = memberSession(state, member)?.id ?? member.sessionId
     if (!taskId || !sessionId || !pickable(state, member))
       throw new Error(t('compare.notReady', { agent: t(`vendor.${agent}`) }))
     await assertSameRemote(d, id, projectId, remote === true)
     await d.tests.stop(id)
-    await keepResults(d, id)
-    if (remote) return keepPicked(d, id, agent)
-    await saveStep(d, id, (comparison) => {
-      comparison.decision = { kind: 'pick', agent, step: 'merging' }
-    })
     try {
-      const bar = await mergePicked(d.localMerge, taskId, sessionId)
-      if (bar.kind === 'none')
-        throw new Error(t('compare.nothingToMerge', { agent: t(`vendor.${agent}`) }))
-      if (bar.kind !== 'merged') return bar
+      await keepResults(d, id)
+      return remote
+        ? await keepPicked(d, id, agent, taskId)
+        : await mergeAndDiscard(d, id, agent, taskId, sessionId)
     } finally {
-      await settlePick(d, id)
+      // A pick that was refused leaves the results to be compared.
       void d.tests.run(id)
     }
-    await discardRest(d, id)
-    return { kind: 'merged' }
   })
 }
 
@@ -66,12 +62,49 @@ async function assertSameRemote(
   throw new Error(t('compare.remoteChanged'))
 }
 
-async function keepPicked(d: CompareDeps, id: string, agent: AgentKind): Promise<PickResult> {
-  const { changes } = memberOf(comparisonIn(d.store.get(), id), agent)
-  if (changes && changes.total.files === 0 && changes.uncommitted === 0) {
-    void d.tests.run(id)
-    throw new Error(t('compare.nothingToKeep', { agent: t(`vendor.${agent}`) }))
+async function mergeAndDiscard(
+  d: CompareDeps,
+  id: string,
+  agent: AgentKind,
+  taskId: string,
+  sessionId: string
+): Promise<PickResult> {
+  await saveStep(d, id, (comparison) => {
+    comparison.decision = { kind: 'pick', agent, step: 'merging' }
+  })
+  let bar: LocalMergeBar
+  try {
+    bar = await mergePicked(d.localMerge, taskId, sessionId)
+  } finally {
+    await settlePick(d, id)
   }
+  // The bar stops saying merged once the folder moves on; the saved decision does not.
+  if (!comparisonIn(d.store.get(), id).decision) {
+    if (bar.kind === 'none')
+      throw new Error(t('compare.nothingToMerge', { agent: t(`vendor.${agent}`) }))
+    return bar
+  }
+  await discardRest(d, id)
+  return { kind: 'merged' }
+}
+
+async function keepPicked(
+  d: CompareDeps,
+  id: string,
+  agent: AgentKind,
+  taskId: string
+): Promise<PickResult> {
+  const state = d.store.get()
+  const { projectId, baseCommit } = comparisonIn(state, id)
+  const { worktreePath } = byId(state.tasks, taskId, 'task')
+  // Read here, as the saved changes may outlive the worktree and the others are about to be deleted.
+  const { total, uncommitted } = await readChanges(
+    worktreePath,
+    baseCommit,
+    await d.gitEnv(projectId)
+  )
+  if (total.files === 0 && uncommitted === 0)
+    throw new Error(t('compare.nothingToKeep', { agent: t(`vendor.${agent}`) }))
   await saveStep(d, id, (comparison) => {
     comparison.decision = { kind: 'keep', agent, step: 'discarding' }
   })
@@ -114,7 +147,6 @@ export function rejectComparison(d: CompareDeps, id: string): Promise<void> {
     const { decision } = comparisonIn(d.store.get(), id)
     if (decision && decision.kind !== 'reject') throw new Error(t('compare.decided'))
     if (!decision) {
-      await d.tests.stop(id)
       await keepResults(d, id)
       await saveStep(d, id, (comparison) => {
         comparison.decision = { kind: 'reject', step: 'discarding' }
@@ -141,9 +173,11 @@ export function removeComparison(d: CompareDeps, id: string): Promise<void> {
 // Deletes every task the comparison still holds, which leaves a picked one. One that fails does not
 // keep the others, and trying again goes on with what is left.
 async function discardRest(d: CompareDeps, id: string): Promise<void> {
+  if (comparisonIn(d.store.get(), id).decision?.step !== 'discarding') return
+  // Until the decision was saved, a deletion or a turn that ended could start them.
+  await d.tests.stop(id)
   const state = d.store.get()
-  const { decision, members } = comparisonIn(state, id)
-  if (decision?.step !== 'discarding') return
+  const { members } = comparisonIn(state, id)
   const failed: string[] = []
   for (const { taskId, agent } of members) {
     if (!taskId || !held(state, taskId)) continue

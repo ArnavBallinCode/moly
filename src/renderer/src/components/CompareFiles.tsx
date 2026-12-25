@@ -24,7 +24,7 @@ export function CompareFiles({
       ) : (
         <ul className="grid gap-1 text-xs">
           {shown.map(({ path, added, removed }) => (
-            <li key={path} className="flex items-center gap-2">
+            <li key={path} className="flex min-w-0 items-center gap-2">
               <File className="size-3.5 flex-none text-muted" aria-hidden />
               <span className="min-w-0 flex-1 truncate font-mono text-[11.5px]" title={path}>
                 {path}

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -15,6 +16,7 @@ import { refreshComparison } from '../../src/main/compare/results'
 import { startComparison } from '../../src/main/compare/start'
 import { CompareTests, type CompareTestsDeps } from '../../src/main/compare/tests'
 import { comparedTurnEnded } from '../../src/main/compare/turns'
+import { deleteTarget } from '../../src/main/deletion'
 import { pullIdleBranches } from '../../src/main/finish/idle-pull'
 import {
   handToOrchestrator,
@@ -26,6 +28,7 @@ import {
 } from '../../src/main/finish/local-merge'
 import { createTaskWorktree } from '../../src/main/git'
 import { KeyedQueue } from '../../src/main/keyed-queue'
+import { runProjectTests } from '../../src/main/orchestrator/project-tests'
 import { defaultState } from '../../src/main/store'
 import {
   forgetComparedTask,
@@ -38,6 +41,7 @@ import { newOrchestrator } from '../../src/shared/orchestrator/state'
 import type { AgentKind, AppState, Task, TurnEnd } from '../../src/shared/types'
 import { t, tEnglish } from '../../src/renderer/src/strings/t'
 import { fixtureGitEnv, runGit } from '../fixtures/git'
+import { PROCESS_STATE_TIMEOUT_MS } from '../fixtures/timeouts.mts'
 import { sessionOf, taskOf } from '../fixtures/session'
 
 vi.mock('electron', () => ({ app: { getPath: () => '/tmp/moly' } }))
@@ -411,6 +415,44 @@ describe('picking a result', () => {
     expect(only().decision).toMatchObject({ step: 'done', commit: merge })
   })
 
+  it('counts as merged when the folder moved on right after the merge', async () => {
+    const id = await ready()
+    const { update } = d.store
+    const saved = (): boolean => state.tasks.some(({ localMerge }) => localMerge?.merge)
+    vi.spyOn(d.store, 'update').mockImplementation((change) => {
+      const before = saved()
+      const after = update(change)
+      if (saved() && !before)
+        execFileSync('git', ['commit', '-q', '--allow-empty', '-m', 'Meanwhile'], {
+          cwd: repo,
+          env
+        })
+      return after
+    })
+    expect(await pickComparison(d, id, 'codex')).toEqual({ kind: 'merged' })
+    expect(only().decision).toMatchObject({ kind: 'pick', agent: 'codex', step: 'done' })
+    expect(state.tasks.map(({ id }) => id)).toEqual(['codex'])
+  })
+
+  it('shows as merged in the chat the work went on in', async () => {
+    const id = await ready()
+    const [started] = state.sessions
+    state.sessions.push({ ...started, id: 'claude-next' })
+    started.supersededBy = 'claude-next'
+    await pickComparison(d, id, 'claude')
+    expect(await readLocalMerge(d.localMerge, 'claude-next')).toEqual({ kind: 'merged' })
+  })
+
+  it('tells of a clash when the chat of the agent is archived', async () => {
+    const id = await ready()
+    await writeFile(join(repo, 'tags.txt'), 'by hand\n')
+    await git('add', '.')
+    await git('commit', '-qm', 'By hand')
+    state.sessions[0].archivedAt = '2026-12-25T12:00:00.000Z'
+    expect(await pickComparison(d, id, 'claude')).toMatchObject({ kind: 'clash' })
+    expect(only().decision).toBeNull()
+  })
+
   it('can be undone, which puts the folder back and brings no deleted result back', async () => {
     const id = await ready()
     await pickComparison(d, id, 'codex')
@@ -490,6 +532,19 @@ describe('in a project with a remote', () => {
     expect(only().decision).toBeNull()
     expect(await worktrees()).toBe(3)
     expect(await pickComparison(d, id, 'grok')).toEqual({ kind: 'kept' })
+  })
+
+  it('keeps every result when the worktree of the picked one is gone', async () => {
+    const id = await ready()
+    const { worktreePath } = state.tasks[1]
+    await rm(worktreePath, { recursive: true })
+    const goOnTesting = vi.spyOn(d.tests, 'run')
+    await expect(pickComparison(d, id, 'codex')).rejects.toThrow(
+      t('errors.taskFolderMissing', { path: worktreePath })
+    )
+    expect(only().decision).toBeNull()
+    expect(state.tasks.map(({ id }) => id)).toEqual(AGENTS)
+    expect(goOnTesting).toHaveBeenCalledWith(id)
   })
 
   it('asks again before a pick that would do something else, once the remote is gone', async () => {
@@ -651,10 +706,25 @@ describe("the project's own tests", () => {
     await git('add', '.')
     await git('commit', '-qm', 'Tests')
   }
+  const everyResultTested = (): Promise<void> =>
+    vi.waitFor(() => expect(testsOf().every(Boolean)).toBe(true), {
+      timeout: PROCESS_STATE_TIMEOUT_MS
+    })
+  const firstRunStarted = (): Promise<void> =>
+    vi.waitFor(() => expect(runTests).toHaveBeenCalled(), { timeout: PROCESS_STATE_TIMEOUT_MS })
   // Every run asked for so far has ended.
   const settled = async (): Promise<void> => {
     await Promise.all(vi.mocked(d.tests.run).mock.results.map(({ value }) => value))
   }
+  // Per run that was stopped, whether its worktree still stood.
+  let stoppedInPlace: boolean[]
+  const untilAborted: CompareTestsDeps['runTests'] = (_, { cwd, signal }) =>
+    new Promise((_, reject) => {
+      signal.addEventListener('abort', () => {
+        stoppedInPlace.push(existsSync(cwd))
+        reject(signal.reason)
+      })
+    })
   // Makes the edit in the agent's worktree during the first run of its tests.
   const editDuringRun = (agent: AgentKind, edit: (cwd: string) => Promise<void>): void => {
     let edited = false
@@ -668,6 +738,7 @@ describe("the project's own tests", () => {
   }
 
   beforeEach(() => {
+    stoppedInPlace = []
     vi.spyOn(d.tests, 'run')
   })
 
@@ -688,7 +759,7 @@ describe("the project's own tests", () => {
     await finish('codex')
     expect(runTests).not.toHaveBeenCalled()
     await finish('grok')
-    await vi.waitFor(() => expect(testsOf().every(Boolean)).toBe(true))
+    await everyResultTested()
     expect(testsOf()).toMatchObject([
       { result: 'passed', passed: 7, failed: 0 },
       { result: 'failed', passed: 6, failed: 1 },
@@ -701,7 +772,7 @@ describe("the project's own tests", () => {
 
   it('are never taken as passed when they did not run', async () => {
     await ready()
-    await vi.waitFor(() => expect(testsOf().every(Boolean)).toBe(true))
+    await everyResultTested()
     expect(testsOf()).toMatchObject(AGENTS.map(() => ({ result: 'none', why: 'noCommand' })))
     expect(runTests).not.toHaveBeenCalled()
   })
@@ -713,8 +784,22 @@ describe("the project's own tests", () => {
     await useScript()
     runTests.mockResolvedValue(run)
     await ready()
-    await vi.waitFor(() => expect(testsOf().every(Boolean)).toBe(true))
+    await everyResultTested()
     expect(testsOf()[0]).toMatchObject({ result: 'none', why })
+  })
+
+  it.each([
+    ['too large', ['Tests  99999999999999999999 passed (1)']],
+    ['below zero', ['❯ a.test.ts (1 test | 3 failed) 5ms', '✓ b.test.ts (1 test) 5ms']]
+  ])('save no count that is %s, as the next start could not read it', async (_, lines) => {
+    await useScript()
+    runTests.mockImplementation(async (_, { onLine }) => {
+      for (const line of ['RUN  v5.0.0 /repo', ...lines]) onLine?.(` ${line}`)
+      return { passed: true, code: 0, output: '' }
+    })
+    await ready()
+    await settled()
+    expect(testsOf()[0]).toEqual({ result: 'passed', commit: expect.any(String) })
   })
 
   it('install nothing in a worktree without its packages', async () => {
@@ -723,7 +808,7 @@ describe("the project's own tests", () => {
     await git('add', '.')
     await git('commit', '-qm', 'Lock')
     await ready()
-    await vi.waitFor(() => expect(testsOf().every(Boolean)).toBe(true))
+    await everyResultTested()
     expect(testsOf()[0]).toMatchObject({ result: 'none', why: 'dependencies' })
     expect(runTests).not.toHaveBeenCalled()
   })
@@ -732,7 +817,7 @@ describe("the project's own tests", () => {
     await useScript()
     runTests.mockResolvedValue({ passed: false, code: 127, output: '' })
     const id = await ready()
-    await vi.waitFor(() => expect(testsOf().every(Boolean)).toBe(true))
+    await everyResultTested()
     expect(testsOf()[0]).toMatchObject({ result: 'none', why: 'dependencies' })
     runTests.mockClear()
     runTests.mockResolvedValue({ passed: true, code: 0, output: '' })
@@ -798,17 +883,102 @@ describe("the project's own tests", () => {
 
   it('stop when a result is picked', async () => {
     await useScript()
-    runTests.mockImplementation(
-      (_, { signal }) =>
-        new Promise((_, reject) => {
-          signal.addEventListener('abort', () => reject(signal.reason))
-        })
-    )
+    runTests.mockImplementation(untilAborted)
     const id = await ready()
-    await vi.waitFor(() => expect(runTests).toHaveBeenCalled())
+    await firstRunStarted()
     expect(await pickComparison(d, id, 'claude')).toEqual({ kind: 'merged' })
     expect(testsOf()).toEqual([undefined, undefined, undefined])
     expect(report).not.toHaveBeenCalled()
+  })
+
+  it('stop before the other results go, also when a deletion that ended during the pick started them again', async () => {
+    await useScript()
+    runTests.mockImplementation(untilAborted)
+    const id = await ready()
+    await firstRunStarted()
+    const stop = vi.spyOn(compareTests, 'stop')
+    stop.mockImplementationOnce(async (id) => {
+      await CompareTests.prototype.stop.call(compareTests, id)
+      void compareTests.run(id)
+      await vi.waitFor(() => expect(runTests).toHaveBeenCalledTimes(2), {
+        timeout: PROCESS_STATE_TIMEOUT_MS
+      })
+    })
+    expect(await pickComparison(d, id, 'codex')).toEqual({ kind: 'merged' })
+    expect(stoppedInPlace).toEqual([true, true])
+  })
+
+  it('leave a result that is deleted, and go on with the others', async () => {
+    await useScript()
+    runTests.mockImplementationOnce(untilAborted)
+    await ready()
+    await firstRunStarted()
+    const { store, sessions } = d
+    await deleteTarget(
+      {
+        store,
+        sessions,
+        gitEnv: async () => env,
+        platform: 'mac',
+        secrets: { forgetProjects: vi.fn() },
+        tests: compareTests
+      },
+      { kind: 'task', id: 'claude' }
+    )
+    expect(stoppedInPlace).toEqual([true])
+    await settled()
+    expect(testsOf()).toMatchObject([undefined, { result: 'passed' }, { result: 'passed' }])
+  })
+
+  it('do not start in a worktree that is being deleted', async () => {
+    await useScript()
+    await startComparison(d, input())
+    await finish('claude')
+    await finish('codex')
+    await compareTests.keepOutOf(['claude'], async () => {
+      await finish('grok')
+      await settled()
+      const [, codex, grok] = state.tasks
+      expect(runTests.mock.calls.map(([, { cwd }]) => cwd)).toEqual([
+        codex.worktreePath,
+        grok.worktreePath
+      ])
+    })
+  })
+
+  it('do not start once Moly quits', async () => {
+    await useScript()
+    await startComparison(d, input())
+    await finish('claude')
+    await finish('codex')
+    await compareTests.dispose()
+    await finish('grok')
+    await settled()
+    expect(runTests).not.toHaveBeenCalled()
+  })
+
+  it('are gone from a worktree before it is deleted', async () => {
+    await useScript()
+    const { promise: writing, resolve: startedWriting } = Promise.withResolvers<string>()
+    // Told to stop, it goes on writing for a moment.
+    const script = `
+      const { mkdirSync, writeFileSync } = require('node:fs')
+      const folder = process.cwd()
+      process.on('SIGTERM', () => setTimeout(process.exit, 200))
+      setInterval(() => {
+        mkdirSync(folder, { recursive: true })
+        writeFileSync(folder + '/' + performance.now(), '')
+      }, 1)
+      console.log('writing')`
+    runTests.mockImplementation((_, o) =>
+      runProjectTests([process.execPath, '-e', script], { ...o, onLine: startedWriting })
+    )
+    const id = await ready()
+    await writing
+    const { worktreePath } = state.tasks[0]
+    await rejectComparison(d, id)
+    expect(existsSync(worktreePath)).toBe(false)
+    expect(only().decision?.step).toBe('done')
   })
 })
 

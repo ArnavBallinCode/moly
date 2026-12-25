@@ -1,3 +1,5 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { boardContent, menuCounts } from '../../src/renderer/src/board-menu'
 import { boardModel } from '../../src/renderer/src/board-model'
@@ -9,7 +11,8 @@ import {
   type AgentChoice
 } from '../../src/renderer/src/compare-choice'
 import { memberFacts, resultGlyph, wordOf } from '../../src/renderer/src/comparison-view'
-import { t } from '../../src/renderer/src/strings/t'
+import { CompareColumn } from '../../src/renderer/src/components/CompareColumn'
+import { plural, t } from '../../src/renderer/src/strings/t'
 import { defaultState } from '../../src/main/store'
 import type { ComparedAgent, Comparison } from '../../src/shared/comparison'
 import {
@@ -129,6 +132,33 @@ describe('what a member shows', () => {
       account: 'Old',
       workMs: 7
     })
+  })
+
+  it('has its files once its agent is at rest, also when Moly was closed before the turn ended', () => {
+    const total = { files: 1, added: 1, removed: 0 }
+    for (const member of comparison.members)
+      member.changes = { commit: 'tip', files: [], total, uncommitted: 0 }
+    delete comparison.members[0].ended
+    const withFiles = (): AgentKind[] =>
+      comparison.members
+        .filter((member) =>
+          renderToStaticMarkup(
+            createElement(CompareColumn, {
+              state,
+              comparison,
+              member,
+              suggested: false,
+              busy: false,
+              onUse: () => undefined,
+              onUndo: () => undefined,
+              onRunTests: () => undefined
+            })
+          ).includes(plural('compare.result.files', 1))
+        )
+        .map(({ agent }) => agent)
+    expect(withFiles()).toEqual(['claude'])
+    comparison.decision = { kind: 'keep', agent: 'codex', step: 'done' }
+    expect(withFiles()).toEqual(['claude', 'codex'])
   })
 })
 

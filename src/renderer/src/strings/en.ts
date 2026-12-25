@@ -1428,7 +1428,7 @@ export const en = {
     start: {
       agents: 'Compare agents',
       about:
-        'Give 2 or 3 agents the same work, each in its own worktree. You pick the one to keep.',
+        'Give 2 or 3 agents the same work, each in its own worktree. Moly runs the project’s tests on each result, and you pick the one to keep.',
       text: 'What to build',
       textPlaceholder: 'Describe the work. Every agent gets the same words.',
       choose: 'Agents (2 or 3)',

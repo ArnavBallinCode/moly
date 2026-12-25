@@ -15,6 +15,7 @@ import { deletionProjects, deletionRefusal, deletionTasks } from '../shared/dele
 import { messageOf } from '../shared/errors'
 import { t } from '../renderer/src/strings/t'
 import type { SessionManager, TaskLock } from './agents/session-manager'
+import type { CompareTests } from './compare/tests'
 import { byId } from '../shared/by-id'
 import { linksIntoSet } from './config/own-set'
 import type { Platform } from '../shared/platform'
@@ -32,8 +33,8 @@ import { removeWorktreeFolder } from './orchestrator/project-setup'
 import { unlinkShared } from './shared-link'
 
 interface DeletionDeps {
-  store: StateStore
-  sessions: SessionManager
+  store: Pick<StateStore, 'get' | 'update'>
+  sessions: Pick<SessionManager, 'lockTask'>
   gitEnv: (projectId: string) => Promise<NodeJS.ProcessEnv>
   platform: Platform
 }
@@ -378,7 +379,10 @@ function assertTarget(state: AppState, target: DeletionTarget): void {
 let deleting = false
 
 export async function deleteTarget(
-  d: DeletionDeps & { secrets: Pick<ProjectSecrets, 'forgetProjects'> },
+  d: DeletionDeps & {
+    secrets: Pick<ProjectSecrets, 'forgetProjects'>
+    tests: Pick<CompareTests, 'keepOutOf'>
+  },
   target: DeletionTarget
 ): Promise<void> {
   const state = d.store.get()
@@ -387,8 +391,14 @@ export async function deleteTarget(
   deleting = true
   let locks: Array<[Task, TaskLock]> = []
   try {
-    locks = lockAll(d, deletionTasks(state, target))
-    for (const [task, lock] of locks) await deleteLocked(d, task, lock)
+    const tasks = deletionTasks(state, target)
+    locks = lockAll(d, tasks)
+    await d.tests.keepOutOf(
+      tasks.map(({ id }) => id),
+      async () => {
+        for (const [task, lock] of locks) await deleteLocked(d, task, lock)
+      }
+    )
     if (target.kind === 'task') return
     const projects = deletionProjects(state, target)
     // Checked before any value is deleted, so a project that already gained a task keeps its secrets.

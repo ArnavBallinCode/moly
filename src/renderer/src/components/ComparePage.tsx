@@ -75,10 +75,7 @@ export function ComparePage({
         {refusal && !decision && (
           <CompareRefusal refusal={refusal} busy={busy} onRetry={() => retry(refusal.agent)} />
         )}
-        <div
-          className="grid gap-3 overflow-x-auto p-px"
-          style={{ gridTemplateColumns: `repeat(${members.length}, minmax(280px, 1fr))` }}
-        >
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-3">
           {members.map((member) => (
             <CompareColumn
               key={member.agent}

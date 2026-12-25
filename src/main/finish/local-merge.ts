@@ -150,7 +150,8 @@ async function barOf(
   d: LocalMergeDeps,
   sessionId: string,
   policy: LocalMergePolicy,
-  offered: Offered
+  offered: Offered,
+  picked = false
 ): Promise<LocalMergeBar> {
   const state = d.store.get()
   const { task } = offered.local
@@ -172,7 +173,8 @@ async function barOf(
       inTheWay: facts.inTheWay,
       orchestrator: hasOrchestrator(state, task.projectId),
       queuePlace: queuePlace(d.orchestrators.get(task.projectId), task.id),
-      clashSession: fixer.sessionId,
+      // A pick is told of its clash even when every chat of the task is archived.
+      clashSession: picked ? sessionId : fixer.sessionId,
       fixerGone: fixer.gone
     },
     task.localMerge
@@ -236,7 +238,7 @@ export function mergePicked(
     if (!local) throw new Error(t('localMerge.notOffered'))
     await mergeTask(d, local, lockMerge(d, taskId), sessionId)
     const task = byId(d.store.get().tasks, taskId, 'task')
-    return barOf(d, sessionId, 'ask', await withFacts({ ...local, task }))
+    return barOf(d, sessionId, 'ask', await withFacts({ ...local, task }), true)
   })
 }
 
