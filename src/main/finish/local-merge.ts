@@ -63,6 +63,7 @@ import {
 import type { Orchestrators } from '../orchestrator/orchestrators'
 import type { KeyedQueue } from '../keyed-queue'
 import type { StateStore } from '../store'
+import { platform } from '../platform'
 import { defaultBranchOf } from './merge-policy'
 
 // Git on this Mac only: a session's branch merges into the default branch the project folder is on,
@@ -611,7 +612,7 @@ export function askToCommit(d: LocalMergeDeps, sessionId: string): Promise<void>
       .map(({ id }) => ({ sessionId: id, items: d.sessions.transcriptSnapshot(id) }))
     const asked: string[] = []
     try {
-      for (const ask of commitAsks(files, transcripts, task.worktreePath, sessionId)) {
+      for (const ask of commitAsks(files, transcripts, task.worktreePath, sessionId, platform)) {
         await d.sessions.sendPrompt(
           ask.sessionId,
           tEnglish('localMerge.agent.commit', { files: ask.files.join('\n') })
@@ -799,7 +800,11 @@ async function pullFolderBranch(
 // The same status that found the folder unsaved, so the two agree; files outside git are not counted.
 async function unsavedFiles(repoPath: string, env: NodeJS.ProcessEnv): Promise<string[]> {
   return porcelainPaths(
-    await git(repoPath, ['status', '--porcelain', '-z', '--untracked-files=no'], env)
+    await git(
+      repoPath,
+      ['--no-optional-locks', 'status', '--porcelain', '-z', '--untracked-files=no'],
+      env
+    )
   )
 }
 
